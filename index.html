@@ -4,8 +4,17 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="연준이 기록" />
   <meta name="theme-color" content="#2563eb" />
   <title>연준이 육아 기록 · AI 음성 CRUD</title>
+
+  <!-- Favicon & PWA Icons -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232563eb'/%3E%3Crect x='22' y='26' width='20' height='26' rx='6' fill='%23ffffff'/%3E%3Crect x='20' y='21' width='24' height='6' rx='3' fill='%23dbeafe'/%3E%3Crect x='27' y='12' width='10' height='10' rx='5' fill='%23ffffff'/%3E%3Ccircle cx='44' cy='26' r='5' fill='%23f97316' stroke='%23ffffff' stroke-width='2'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png" />
+  <link rel="manifest" href="./manifest.json" />
+
   <style>
     :root {
       --bg: #f6f8fb;
@@ -29,13 +38,14 @@
     .app { max-width: 520px; margin: 0 auto; padding: 16px; }
     header {
       display: flex; justify-content: space-between; align-items: center;
-      margin-bottom: 14px;
+      margin-bottom: 14px; gap: 8px;
     }
     .title-wrap h1 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.3px; }
     .subtitle {
       font-size: 12px; color: var(--muted); margin-top: 3px;
       display: flex; align-items: center; gap: 6px;
     }
+    .header-actions { display: flex; gap: 6px; align-items: center; }
     .badge {
       display: inline-block; padding: 2px 8px; border-radius: 999px;
       font-size: 11px; font-weight: 700; background: #dcfce7; color: #166534;
@@ -43,8 +53,13 @@
     .badge.warn { background: #fef3c7; color: #92400e; }
     .icon-btn {
       border: 1px solid var(--border); background: var(--surface);
-      border-radius: 12px; padding: 8px 12px; font-size: 13px;
+      border-radius: 12px; padding: 8px 11px; font-size: 13px;
       font-weight: 600; cursor: pointer; color: var(--text);
+    }
+    .install-btn {
+      border: none; background: var(--primary); color: #fff;
+      border-radius: 12px; padding: 8px 11px; font-size: 12px;
+      font-weight: 700; cursor: pointer; display: none;
     }
 
     .kpi-grid {
@@ -176,7 +191,10 @@
           <span id="todayLabel"></span>
         </div>
       </div>
-      <button class="icon-btn" onclick="openSettings()">⚙️ 설정</button>
+      <div class="header-actions">
+        <button id="installBtn" class="install-btn" onclick="installPwa()">📲 앱 설치</button>
+        <button class="icon-btn" onclick="openSettings()">⚙️ 설정</button>
+      </div>
     </header>
 
     <div id="aiReply" class="ai-reply"></div>
@@ -271,6 +289,26 @@
     let demoLogs = [];
     let recognition = null;
     let isListening = false;
+    let deferredPrompt = null;
+
+    // PWA 서비스 워커 등록 & 설치 버튼 처리
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      document.getElementById('installBtn').style.display = 'inline-block';
+    });
+    async function installPwa() {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      document.getElementById('installBtn').style.display = 'none';
+    }
 
     function getGasUrl() { return (localStorage.getItem(LS_URL) || '').trim(); }
     function getPin() { return (localStorage.getItem(LS_PIN) || '').trim(); }
@@ -278,7 +316,6 @@
     async function callApi(payload) {
       const url = getGasUrl();
       if (!url) return null;
-      // CORS 프리플라이트(OPTIONS)를 피하기 위해 text/plain 사용
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -290,7 +327,6 @@
     }
 
     async function init() {
-      // URL 쿼리(?api=...)로 공유받았을 때 자동 저장
       const params = new URLSearchParams(location.search);
       if (params.get('api')) {
         localStorage.setItem(LS_URL, params.get('api').trim());
@@ -473,7 +509,6 @@
       }
     }
 
-    /* GitHub Pages 환경에서 100% 동작하는 Web Speech API 마이크 */
     function toggleVoice() {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SR) {
