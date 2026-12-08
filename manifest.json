@@ -1,0 +1,25 @@
+{
+  "name": "연준이 육아 기록 · AI 음성 CRUD",
+  "short_name": "연준이 기록",
+  "description": "음성과 AI 에이전트로 간편하게 기록하는 신생아 육아 일지",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f6f8fb",
+  "theme_color": "#2563eb",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
