@@ -9,7 +9,6 @@
   <meta name="theme-color" content="#2563eb" />
   <title>연준이 육아 기록 · AI 음성 CRUD</title>
 
-  <!-- Favicon & PWA Icons -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232563eb'/%3E%3Crect x='22' y='26' width='20' height='26' rx='6' fill='%23ffffff'/%3E%3Crect x='20' y='21' width='24' height='6' rx='3' fill='%23dbeafe'/%3E%3Crect x='27' y='12' width='10' height='10' rx='5' fill='%23ffffff'/%3E%3Ccircle cx='44' cy='26' r='5' fill='%23f97316' stroke='%23ffffff' stroke-width='2'/%3E%3C/svg%3E" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png" />
@@ -35,10 +34,10 @@
       color: var(--text);
       padding-bottom: 118px;
     }
-    .app { max-width: 520px; margin: 0 auto; padding: 16px; }
+    .app { max-width: 540px; margin: 0 auto; padding: 16px; }
     header {
       display: flex; justify-content: space-between; align-items: center;
-      margin-bottom: 14px; gap: 8px;
+      margin-bottom: 12px; gap: 8px;
     }
     .title-wrap h1 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.3px; }
     .subtitle {
@@ -61,6 +60,24 @@
       border-radius: 12px; padding: 8px 11px; font-size: 12px;
       font-weight: 700; cursor: pointer; display: none;
     }
+
+    /* 상단 페이지 탭 */
+    .page-tabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+      background: #e2e8f0; padding: 4px; border-radius: 14px;
+      margin-bottom: 14px;
+    }
+    .page-tab {
+      border: none; background: transparent; padding: 9px 12px;
+      border-radius: 10px; font-size: 14px; font-weight: 700;
+      color: var(--muted); cursor: pointer;
+    }
+    .page-tab.active {
+      background: var(--surface); color: var(--text);
+      box-shadow: 0 1px 3px rgba(15,23,42,0.08);
+    }
+    .view-panel { display: none; }
+    .view-panel.active { display: block; }
 
     .kpi-grid {
       display: grid; grid-template-columns: repeat(2, 1fr);
@@ -94,6 +111,34 @@
       font-weight: 600; cursor: pointer;
     }
     .pill:active { transform: scale(0.96); background: var(--primary-soft); }
+    .pill.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    /* 기록 보기 필터 & 주간 차트 */
+    .filter-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 12px; margin-bottom: 12px;
+    }
+    .filter-row { display: flex; gap: 8px; margin-bottom: 8px; }
+    .filter-row input, .filter-row select {
+      flex: 1; height: 38px; border: 1px solid var(--border);
+      border-radius: 10px; padding: 0 10px; font-size: 13px; background: #fff;
+    }
+    .chart-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px; margin-bottom: 14px;
+    }
+    .chart-title { font-size: 13px; font-weight: 700; margin-bottom: 10px; color: var(--text); }
+    .bars {
+      display: grid; grid-template-columns: repeat(7, 1fr);
+      gap: 6px; align-items: end; height: 110px; padding-top: 16px;
+    }
+    .bar-col { display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; }
+    .bar-val { font-size: 10px; color: var(--muted); margin-bottom: 3px; font-weight: 600; }
+    .bar-fill {
+      width: 100%; max-width: 28px; background: var(--primary);
+      border-radius: 6px 6px 0 0; min-height: 4px; transition: height 0.25s ease;
+    }
+    .bar-lbl { font-size: 10px; color: var(--muted); margin-top: 4px; }
 
     .log-list { display: flex; flex-direction: column; gap: 8px; }
     .log-item {
@@ -102,13 +147,13 @@
       display: flex; justify-content: space-between; align-items: center; gap: 10px;
     }
     .log-main { flex: 1; min-width: 0; }
-    .log-top { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; }
+    .log-top { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; flex-wrap: wrap; }
     .cat-tag {
       font-size: 11px; font-weight: 700; padding: 2px 7px;
       border-radius: 6px; background: #f1f5f9; color: #334155;
     }
-    .log-meta { font-size: 12px; color: var(--muted); margin-top: 3px; }
-    .log-actions { display: flex; gap: 6px; }
+    .log-meta { font-size: 12px; color: var(--muted); margin-top: 3px; word-break: break-word; }
+    .log-actions { display: flex; gap: 6px; flex-shrink: 0; }
     .mini-btn {
       border: 1px solid var(--border); background: #fff;
       border-radius: 8px; padding: 5px 8px; font-size: 12px;
@@ -122,13 +167,13 @@
       border-top: 1px solid var(--border); padding: 10px 12px 14px;
     }
     .live-voice {
-      max-width: 520px; margin: 0 auto 6px;
+      max-width: 540px; margin: 0 auto 6px;
       font-size: 12px; color: var(--primary); font-weight: 600;
       display: none; padding-left: 6px;
     }
     .live-voice.show { display: block; }
     .composer-inner {
-      max-width: 520px; margin: 0 auto;
+      max-width: 540px; margin: 0 auto;
       display: flex; gap: 8px; align-items: center;
     }
     .mic-btn {
@@ -137,10 +182,7 @@
       cursor: pointer; flex-shrink: 0;
       display: flex; align-items: center; justify-content: center;
     }
-    .mic-btn.listening {
-      background: var(--danger);
-      animation: pulse 1.2s infinite;
-    }
+    .mic-btn.listening { background: var(--danger); animation: pulse 1.2s infinite; }
     @keyframes pulse {
       0% { box-shadow: 0 0 0 0 rgba(239,68,68,0.5); }
       70% { box-shadow: 0 0 0 12px rgba(239,68,68,0); }
@@ -197,34 +239,81 @@
       </div>
     </header>
 
+    <div class="page-tabs">
+      <button id="tabBtnHome" class="page-tab active" onclick="switchTab('home')">🏠 기록하기</button>
+      <button id="tabBtnHistory" class="page-tab" onclick="switchTab('history')">📊 기록 보기</button>
+    </div>
+
     <div id="aiReply" class="ai-reply"></div>
 
-    <div class="kpi-grid">
-      <div class="kpi-card">
-        <div class="kpi-label">오늘 총 수유량</div>
-        <div class="kpi-val"><span id="kpiFormula">0</span> ml</div>
-        <div class="kpi-sub">수유 <span id="kpiFeedCount">0</span>회 · 최근 <span id="kpiLastFeed">-</span></div>
+    <!-- 탭 1: 홈 (빠른 기록) -->
+    <div id="viewHome" class="view-panel active">
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">오늘 총 수유량</div>
+          <div class="kpi-val"><span id="kpiFormula">0</span> ml</div>
+          <div class="kpi-sub">수유 <span id="kpiFeedCount">0</span>회 · 최근 <span id="kpiLastFeed">-</span></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">오늘 기저귀</div>
+          <div class="kpi-val">소변 <span id="kpiPee">0</span> · 대변 <span id="kpiPoop">0</span></div>
+          <div class="kpi-sub">최근 체온 <span id="kpiTemp">-</span></div>
+        </div>
       </div>
-      <div class="kpi-card">
-        <div class="kpi-label">오늘 기저귀</div>
-        <div class="kpi-val">소변 <span id="kpiPee">0</span> · 대변 <span id="kpiPoop">0</span></div>
-        <div class="kpi-sub">최근 체온 <span id="kpiTemp">-</span></div>
+
+      <div class="section-title">원터치 빠른 기록</div>
+      <div class="quick-row">
+        <button class="pill" onclick="quickLog('수유','분유',60,'ml')">🍼 분유 60</button>
+        <button class="pill" onclick="quickLog('수유','분유',80,'ml')">🍼 분유 80</button>
+        <button class="pill" onclick="quickLog('수유','분유',100,'ml')">🍼 분유 100</button>
+        <button class="pill" onclick="quickLog('기저귀','소변',1,'회')">💧 소변</button>
+        <button class="pill" onclick="quickLog('기저귀','대변',1,'회')">💩 대변</button>
+        <button class="pill" onclick="quickLog('목욕','목욕',1,'회')">🛁 목욕</button>
+        <button class="pill" onclick="promptTemp()">🌡️ 체온</button>
       </div>
+
+      <div class="section-title">오늘 / 최근 기록</div>
+      <div id="logList" class="log-list"></div>
     </div>
 
-    <div class="section-title">원터치 빠른 기록</div>
-    <div class="quick-row">
-      <button class="pill" onclick="quickLog('수유','분유',60,'ml')">🍼 분유 60</button>
-      <button class="pill" onclick="quickLog('수유','분유',80,'ml')">🍼 분유 80</button>
-      <button class="pill" onclick="quickLog('수유','분유',100,'ml')">🍼 분유 100</button>
-      <button class="pill" onclick="quickLog('기저귀','소변',1,'회')">💧 소변</button>
-      <button class="pill" onclick="quickLog('기저귀','대변',1,'회')">💩 대변</button>
-      <button class="pill" onclick="quickLog('목욕','목욕',1,'회')">🛁 목욕</button>
-      <button class="pill" onclick="promptTemp()">🌡️ 체온</button>
-    </div>
+    <!-- 탭 2: 전체 기록 보기 (필터 + 주간 차트 + 병원/성장) -->
+    <div id="viewHistory" class="view-panel">
+      <div class="chart-card">
+        <div class="chart-title">📈 최근 7일 일일 수유량 (ml)</div>
+        <div id="weeklyChart" class="bars"></div>
+      </div>
 
-    <div class="section-title">최근 기록 (마이크로 수정·삭제도 가능해요)</div>
-    <div id="logList" class="log-list"></div>
+      <div class="quick-row" style="margin-bottom: 10px;">
+        <button id="subTabDaily" class="pill active" onclick="switchHistorySub('daily')">📋 일일기록</button>
+        <button id="subTabMedical" class="pill" onclick="switchHistorySub('medical')">🏥 병원·접종·성장</button>
+        <button class="pill" onclick="refreshHistory()">🔄 새로고침</button>
+      </div>
+
+      <div id="dailyFilterBox" class="filter-card">
+        <div class="filter-row">
+          <input id="filterDate" type="date" onchange="renderHistoryList()" />
+          <select id="filterCat" onchange="renderHistoryList()">
+            <option value="">전체 카테고리</option>
+            <option value="수유">수유</option>
+            <option value="기저귀">기저귀</option>
+            <option value="수면">수면</option>
+            <option value="체온">체온</option>
+            <option value="목욕">목욕</option>
+            <option value="병원">병원</option>
+            <option value="예방접종">예방접종</option>
+            <option value="투약">투약</option>
+            <option value="성장">성장</option>
+            <option value="메모">메모</option>
+          </select>
+        </div>
+        <div class="filter-row" style="margin-bottom:0;">
+          <input id="filterKeyword" type="text" placeholder="메모·항목 검색 (예: 분유, 황금변, 소아과)" oninput="renderHistoryList()" />
+          <button class="icon-btn" onclick="clearFilters()">초기화</button>
+        </div>
+      </div>
+
+      <div id="historyList" class="log-list"></div>
+    </div>
   </div>
 
   <div class="composer">
@@ -286,12 +375,13 @@
     const LS_PIN = 'yeonjun_family_pin';
     const LS_TTS = 'yeonjun_tts';
 
+    let appState = { recentLogs: [], medicalLogs: [], dailyStats: [], summary: {} };
     let demoLogs = [];
+    let historySubTab = 'daily';
     let recognition = null;
     let isListening = false;
     let deferredPrompt = null;
 
-    // PWA 서비스 워커 등록 & 설치 버튼 처리
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
@@ -364,8 +454,49 @@
       el.className = 'badge' + (isWarn ? ' warn' : '');
     }
 
+    function switchTab(tab) {
+      const isHome = tab === 'home';
+      document.getElementById('tabBtnHome').classList.toggle('active', isHome);
+      document.getElementById('tabBtnHistory').classList.toggle('active', !isHome);
+      document.getElementById('viewHome').classList.toggle('active', isHome);
+      document.getElementById('viewHistory').classList.toggle('active', !isHome);
+      if (!isHome) {
+        renderWeeklyChart();
+        renderHistoryList();
+      }
+    }
+
+    function switchHistorySub(sub) {
+      historySubTab = sub;
+      document.getElementById('subTabDaily').classList.toggle('active', sub === 'daily');
+      document.getElementById('subTabMedical').classList.toggle('active', sub === 'medical');
+      document.getElementById('dailyFilterBox').style.display = sub === 'daily' ? 'block' : 'none';
+      renderHistoryList();
+    }
+
+    async function refreshHistory() {
+      if (!getGasUrl()) { renderHistoryList(); return; }
+      try {
+        const res = await callApi({ action: 'getHistory' });
+        if (res && res.ok) {
+          appState.recentLogs = res.recentLogs || [];
+          appState.medicalLogs = res.medicalLogs || [];
+          appState.dailyStats = res.dailyStats || [];
+          renderWeeklyChart();
+          renderHistoryList();
+        }
+      } catch (err) {
+        showReply('전체 기록 불러오기 실패: ' + err.message, true);
+      }
+    }
+
     function renderAll(data) {
-      const s = data.summary || {};
+      if (data.summary) appState.summary = data.summary;
+      if (data.recentLogs) appState.recentLogs = data.recentLogs;
+      if (data.medicalLogs) appState.medicalLogs = data.medicalLogs;
+      if (data.dailyStats) appState.dailyStats = data.dailyStats;
+
+      const s = appState.summary || {};
       document.getElementById('kpiFormula').textContent = s.totalFormula || 0;
       document.getElementById('kpiFeedCount').textContent = s.feedCount || 0;
       document.getElementById('kpiLastFeed').textContent = s.lastFeedTime || '-';
@@ -374,12 +505,20 @@
       document.getElementById('kpiTemp').textContent = s.lastTemp || '-';
 
       const listEl = document.getElementById('logList');
-      const logs = data.recentLogs || [];
-      if (!logs.length) {
-        listEl.innerHTML = '<div class="log-item"><div class="log-meta">아직 기록이 없습니다. 아래 🎤 마이크 버튼이나 빠른 기록을 눌러 시작해 보세요.</div></div>';
-        return;
+      const homeLogs = (appState.recentLogs || []).slice(0, 15);
+      listEl.innerHTML = renderLogCards(homeLogs, '아직 기록이 없습니다. 아래 🎤 마이크 버튼이나 빠른 기록을 눌러 시작해 보세요.');
+
+      if (document.getElementById('viewHistory').classList.contains('active')) {
+        renderWeeklyChart();
+        renderHistoryList();
       }
-      listEl.innerHTML = logs.map(item => `
+    }
+
+    function renderLogCards(logs, emptyMsg) {
+      if (!logs.length) {
+        return `<div class="log-item"><div class="log-meta">${escapeHtml(emptyMsg)}</div></div>`;
+      }
+      return logs.map(item => `
         <div class="log-item">
           <div class="log-main">
             <div class="log-top">
@@ -394,6 +533,84 @@
           </div>
         </div>
       `).join('');
+    }
+
+    function renderWeeklyChart() {
+      const container = document.getElementById('weeklyChart');
+      const stats = appState.dailyStats || [];
+      if (!stats.length) {
+        container.innerHTML = '<div class="log-meta">주간 수유 데이터가 아직 없습니다.</div>';
+        return;
+      }
+      const maxVal = Math.max(100, ...stats.map(x => x.formulaMl || 0));
+      container.innerHTML = stats.map(d => {
+        const pct = Math.round(((d.formulaMl || 0) / maxVal) * 100);
+        const mmdd = d.date.slice(5);
+        return `
+          <div class="bar-col">
+            <div class="bar-val">${d.formulaMl || 0}</div>
+            <div class="bar-fill" style="height:${Math.max(4, pct)}%"></div>
+            <div class="bar-lbl">${escapeHtml(mmdd)}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderHistoryList() {
+      const el = document.getElementById('historyList');
+      if (historySubTab === 'medical') {
+        const meds = appState.medicalLogs || [];
+        if (!meds.length) {
+          el.innerHTML = '<div class="log-item"><div class="log-meta">병원·예방접종·성장 기록이 아직 없습니다.</div></div>';
+          return;
+        }
+        el.innerHTML = meds.map(m => {
+          const metrics = [
+            m.weightKg !== '' ? `체중 ${m.weightKg}kg` : '',
+            m.heightCm !== '' ? `신장 ${m.heightCm}cm` : '',
+            m.headCm !== '' ? `머리둘레 ${m.headCm}cm` : ''
+          ].filter(Boolean).join(' · ');
+          return `
+            <div class="log-item">
+              <div class="log-main">
+                <div class="log-top">
+                  <span class="cat-tag">${escapeHtml(m.type)}</span>
+                  <span>${escapeHtml(m.hospitalOrItem || m.diagnosisOrVaccine || '-')}</span>
+                </div>
+                <div class="log-meta">
+                  ${escapeHtml(m.date)}${metrics ? ' · ' + escapeHtml(metrics) : ''}
+                  ${m.diagnosisOrVaccine ? '<br>내용: ' + escapeHtml(m.diagnosisOrVaccine) : ''}
+                  ${m.prescriptionOrMemo ? '<br>메모: ' + escapeHtml(m.prescriptionOrMemo) : ''}
+                  ${m.nextDate ? '<br>다음 예정일: ' + escapeHtml(m.nextDate) : ''}
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+        return;
+      }
+
+      const fDate = document.getElementById('filterDate').value;
+      const fCat = document.getElementById('filterCat').value;
+      const fKey = document.getElementById('filterKeyword').value.trim().toLowerCase();
+
+      const filtered = (appState.recentLogs || []).filter(item => {
+        if (fDate && item.date !== fDate) return false;
+        if (fCat && item.category !== fCat) return false;
+        if (fKey) {
+          const hay = `${item.category} ${item.detail} ${item.memo} ${item.value}${item.unit}`.toLowerCase();
+          if (!hay.includes(fKey)) return false;
+        }
+        return true;
+      });
+      el.innerHTML = renderLogCards(filtered, '조건에 맞는 기록이 없습니다.');
+    }
+
+    function clearFilters() {
+      document.getElementById('filterDate').value = '';
+      document.getElementById('filterCat').value = '';
+      document.getElementById('filterKeyword').value = '';
+      renderHistoryList();
     }
 
     function showReply(msg, isError) {
@@ -622,7 +839,12 @@
         if (i.category === '기저귀') { if (i.detail.includes('소변')) peeCount++; if (i.detail.includes('대변')) poopCount++; }
         if (i.category === '체온' && lastTemp === '-') lastTemp = i.value + '℃';
       });
-      return { summary: { today, totalFormula, feedCount, peeCount, poopCount, lastFeedTime, lastTemp }, recentLogs: demoLogs };
+      return {
+        summary: { today, totalFormula, feedCount, peeCount, poopCount, lastFeedTime, lastTemp },
+        recentLogs: demoLogs,
+        medicalLogs: [],
+        dailyStats: [{ date: today, formulaMl: totalFormula }]
+      };
     }
 
     function runDemoNaturalLanguage(text) {
