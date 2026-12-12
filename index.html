@@ -143,6 +143,23 @@
     .bar-lbl { font-size: 10px; color: var(--muted); margin-top: 5px; }
 
     .log-list { display: flex; flex-direction: column; gap: 8px; }
+    #historyList { touch-action: pan-y; transition: transform 0.18s ease-out, opacity 0.18s ease-out; will-change: transform; }
+    #historyList.swiping { transition: none; }
+    .date-nav-bar {
+      display: none; align-items: center; justify-content: space-between; gap: 8px;
+      background: var(--primary-soft); border: 1px solid #bfdbfe;
+      border-radius: 12px; padding: 8px 10px; margin-bottom: 10px;
+    }
+    .date-nav-bar.show { display: flex; }
+    .date-nav-center { text-align: center; flex: 1; min-width: 0; }
+    .date-nav-current { font-size: 14px; font-weight: 800; color: #1e3a8a; }
+    .date-nav-hint { font-size: 11px; color: #3b82f6; margin-top: 1px; }
+    .date-nav-btn {
+      border: 1px solid #bfdbfe; background: #fff; color: #1e40af;
+      border-radius: 10px; padding: 6px 10px; font-size: 13px; font-weight: 700;
+      cursor: pointer; flex-shrink: 0;
+    }
+    .date-nav-btn:active { background: #dbeafe; }
     .log-item {
       background: var(--surface); border: 1px solid var(--border);
       border-radius: 14px; padding: 12px 14px;
@@ -317,6 +334,15 @@
           <input id="filterKeyword" type="text" placeholder="메모·항목 검색 (예: 분유, 황금변, 소아과)" oninput="renderHistoryList()" />
           <button class="icon-btn" onclick="clearFilters()">초기화</button>
         </div>
+      </div>
+
+      <div id="dateNavBar" class="date-nav-bar">
+        <button id="prevDateBtn" class="date-nav-btn" type="button" onclick="stepFilterDate(-1)">◀ 이전날</button>
+        <div class="date-nav-center">
+          <div id="dateNavLabel" class="date-nav-current"></div>
+          <div class="date-nav-hint">◀ 좌우로 스와이프하여 날짜 이동 ▶</div>
+        </div>
+        <button id="nextDateBtn" class="date-nav-btn" type="button" onclick="stepFilterDate(1)">다음날 ▶</button>
       </div>
 
       <div id="historyList" class="log-list"></div>
@@ -711,8 +737,139 @@
       }).join('');
     }
 
+    function shiftIsoDate(isoDate, deltaDays) {
+      const m = String(isoDate || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) return '';
+      const dt = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + deltaDays));
+      return dt.toISOString().slice(0, 10);
+    }
+
+    function formatKoreanDateLabel(isoDate) {
+      const m = String(isoDate || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) return isoDate || '';
+      const dt = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+      const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
+      return `${isoDate} (${weekdays[dt.getUTCDay()]})`;
+    }
+
+    function updateDateNavBar() {
+      const bar = document.getElementById('dateNavBar');
+      const label = document.getElementById('dateNavLabel');
+      const fDate = document.getElementById('filterDate').value;
+      const show = historySubTab === 'daily' && /^\d{4}-\d{2}-\d{2}$/.test(fDate);
+      bar.classList.toggle('show', show);
+      if (show) {
+        label.textContent = formatKoreanDateLabel(fDate);
+      }
+    }
+
+    function stepFilterDate(deltaDays) {
+      if (historySubTab !== 'daily') return;
+      const input = document.getElementById('filterDate');
+      const current = input.value;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(current)) return;
+      const next = shiftIsoDate(current, deltaDays);
+      if (!next) return;
+
+      input.value = next;
+      renderHistoryList();
+
+      const listEl = document.getElementById('historyList');
+      listEl.classList.add('swiping');
+      listEl.style.transform = `translateX(${deltaDays > 0 ? 28 : -28}px)`;
+      listEl.style.opacity = '0.55';
+      requestAnimationFrame(() => {
+        listEl.classList.remove('swiping');
+        listEl.style.transform = '';
+        listEl.style.opacity = '';
+      });
+    }
+
+    (function initHistoryDateSwipe() {
+      const panel = document.getElementById('viewHistory');
+      const listEl = document.getElementById('historyList');
+      let startX = 0;
+      let startY = 0;
+      let tracking = false;
+      let horizontalLocked = false;
+
+      function canSwipeDate(target) {
+        if (!panel.classList.contains('active')) return false;
+        if (historySubTab !== 'daily') return false;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(document.getElementById('filterDate').value)) return false;
+        if (document.querySelector('.modal-bg.open')) return false;
+        if (target && target.closest('input, select, textarea, button, a')) return false;
+        return true;
+      }
+
+      function resetSwipeVisual() {
+        listEl.classList.remove('swiping');
+        listEl.style.transform = '';
+        listEl.style.opacity = '';
+      }
+
+      panel.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1 || !canSwipeDate(e.target)) {
+          tracking = false;
+          return;
+        }
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+        tracking = true;
+        horizontalLocked = false;
+      }, { passive: true });
+
+      panel.addEventListener('touchmove', (e) => {
+        if (!tracking || e.touches.length !== 1) return;
+        const dx = e.touches[0].clientX - startX;
+        const dy = e.touches[0].clientY - startY;
+
+        if (!horizontalLocked) {
+          if (Math.abs(dy) > 18 && Math.abs(dy) > Math.abs(dx)) {
+            tracking = false;
+            resetSwipeVisual();
+            return;
+          }
+          if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+            horizontalLocked = true;
+            listEl.classList.add('swiping');
+          }
+        }
+
+        if (horizontalLocked) {
+          const clamped = Math.max(-52, Math.min(52, dx * 0.45));
+          listEl.style.transform = `translateX(${clamped}px)`;
+        }
+      }, { passive: true });
+
+      panel.addEventListener('touchend', (e) => {
+        if (!tracking) return;
+        tracking = false;
+        const touch = e.changedTouches && e.changedTouches[0];
+        if (!touch) {
+          resetSwipeVisual();
+          return;
+        }
+        const dx = touch.clientX - startX;
+        const dy = touch.clientY - startY;
+        resetSwipeVisual();
+
+        if (Math.abs(dx) >= 55 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+          // 왼쪽으로 스와이프(dx < 0) → 다음날(+1), 오른쪽으로 스와이프(dx > 0) → 이전날(-1)
+          stepFilterDate(dx < 0 ? 1 : -1);
+        }
+      }, { passive: true });
+
+      panel.addEventListener('touchcancel', () => {
+        tracking = false;
+        horizontalLocked = false;
+        resetSwipeVisual();
+      }, { passive: true });
+    })();
+
     function renderHistoryList() {
       const el = document.getElementById('historyList');
+      updateDateNavBar();
       if (historySubTab === 'medical') {
         const meds = appState.medicalLogs || [];
         if (!meds.length) {
