@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="연준이 기록" />
@@ -200,6 +200,7 @@
       background: var(--text); color: #fff; font-size: 14px; font-weight: 700;
       cursor: pointer;
     }
+    button:disabled { opacity: 0.5; cursor: not-allowed; pointer-events: none; }
 
     .modal-bg {
       position: fixed; inset: 0; background: rgba(15,23,42,0.45);
@@ -326,7 +327,7 @@
       <input id="promptInput" class="text-input" type="text"
              placeholder='예: "분유 80 지금 먹었어" / "방금 100으로 수정"'
              onkeydown="if(event.key==='Enter') submitPrompt()" />
-      <button class="send-btn" onclick="submitPrompt()">전송</button>
+      <button id="sendBtn" class="send-btn" onclick="submitPrompt()">전송</button>
     </div>
   </div>
 
@@ -352,7 +353,7 @@
       </div>
       <div class="modal-actions">
         <button class="icon-btn" onclick="closeSettings()">닫기</button>
-        <button class="send-btn" onclick="saveSettings()">저장 및 연결</button>
+        <button id="settingsSaveBtn" class="send-btn" onclick="saveSettings()">저장 및 연결</button>
       </div>
     </div>
   </div>
@@ -367,7 +368,7 @@
       <div class="field"><label>메모</label><input id="editMemo" type="text" /></div>
       <div class="modal-actions">
         <button class="icon-btn" onclick="closeEdit()">취소</button>
-        <button class="send-btn" onclick="saveEdit()">수정 저장</button>
+        <button id="editSaveBtn" class="send-btn" onclick="saveEdit()">수정 저장</button>
       </div>
     </div>
   </div>
@@ -397,7 +398,7 @@
       <div class="field"><label>다음 예정일</label><input id="medNextDate" type="date" /></div>
       <div class="modal-actions">
         <button class="icon-btn" onclick="closeEditMed()">취소</button>
-        <button class="send-btn" onclick="saveEditMed()">수정 저장</button>
+        <button id="medSaveBtn" class="send-btn" onclick="saveEditMed()">수정 저장</button>
       </div>
     </div>
   </div>
@@ -406,13 +407,65 @@
     const LS_URL = 'yeonjun_gas_url';
     const LS_PIN = 'yeonjun_family_pin';
     const LS_TTS = 'yeonjun_tts';
+    const LS_DEMO_LOGS = 'yeonjun_demo_logs';
 
     let appState = { recentLogs: [], medicalLogs: [], dailyStats: [], summary: {} };
-    let demoLogs = [];
+    let demoLogs = loadDemoLogs();
     let historySubTab = 'daily';
     let recognition = null;
     let isListening = false;
     let deferredPrompt = null;
+    let isBusy = false;
+    let isConnected = false;
+
+    function loadDemoLogs() {
+      try {
+        const raw = localStorage.getItem(LS_DEMO_LOGS);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function persistDemoLogs() {
+      try {
+        localStorage.setItem(LS_DEMO_LOGS, JSON.stringify(demoLogs));
+      } catch (_) {}
+    }
+
+    function hasVal(v) {
+      return v !== '' && v !== null && v !== undefined;
+    }
+
+    function getKstDateStr(date = new Date()) {
+      return date.toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+    }
+
+    function getKstTimeStr(date = new Date()) {
+      return date.toLocaleTimeString('en-GB', {
+        timeZone: 'Asia/Seoul',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false
+      });
+    }
+
+    function setBusy(busy) {
+      isBusy = busy;
+      const selectors = [
+        '#viewHome .pill',
+        '#sendBtn',
+        '#micBtn',
+        '.mini-btn',
+        '#editSaveBtn',
+        '#medSaveBtn',
+        '#settingsSaveBtn'
+      ];
+      document.querySelectorAll(selectors.join(',')).forEach(el => {
+        el.disabled = busy;
+      });
+    }
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
@@ -435,18 +488,58 @@
     function getGasUrl() { return (localStorage.getItem(LS_URL) || '').trim(); }
     function getPin() { return (localStorage.getItem(LS_PIN) || '').trim(); }
 
-    async function callApi(payload) {
+    async function callApi(payload, overridePin) {
       const url = getGasUrl();
       if (!url) return null;
+      const pin = overridePin !== undefined ? overridePin : getPin();
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ ...payload, pin: getPin() }),
+        body: JSON.stringify({ ...payload, pin }),
         redirect: 'follow'
       });
       const text = await res.text();
-      return JSON.parse(text);
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch (_) {
+        throw new Error(`서버 응답을 해석할 수 없습니다 (HTTP ${res.status}). Apps Script 배포 URL과 권한을 확인해 주세요.`);
+      }
+      if (!res.ok && data && data.ok === undefined) {
+        throw new Error(data.reply || `서버 오류 (HTTP ${res.status})`);
+      }
+      return data;
     }
+
+    function handleListClick(e) {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn || isBusy) return;
+      const action = btn.dataset.action;
+      if (action === 'edit-log') {
+        const id = btn.dataset.id;
+        const item = (appState.recentLogs || []).find(x => String(x.id) === String(id));
+        if (item) openEdit(item);
+      } else if (action === 'delete-log') {
+        removeLog(btn.dataset.id);
+      } else if (action === 'edit-med') {
+        const rowNum = Number(btn.dataset.row);
+        const m = (appState.medicalLogs || []).find(x => Number(x.rowNum) === rowNum);
+        if (m) openEditMed(m);
+      } else if (action === 'delete-med') {
+        removeMed(Number(btn.dataset.row));
+      }
+    }
+
+    document.getElementById('logList').addEventListener('click', handleListClick);
+    document.getElementById('historyList').addEventListener('click', handleListClick);
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !isBusy) {
+        closeEdit();
+        closeEditMed();
+        closeSettings();
+      }
+    });
 
     async function init() {
       const params = new URLSearchParams(location.search);
@@ -455,11 +548,12 @@
         history.replaceState({}, '', location.pathname);
       }
 
-      document.getElementById('todayLabel').textContent = new Date().toISOString().slice(0, 10);
+      document.getElementById('todayLabel').textContent = getKstDateStr();
       document.getElementById('ttsToggle').checked = localStorage.getItem(LS_TTS) !== 'false';
 
       const url = getGasUrl();
       if (!url) {
+        isConnected = false;
         setBadge('⚙️ 설정에서 시트 URL 연결 필요', true);
         renderAll(buildDemoState());
         return;
@@ -468,13 +562,16 @@
       try {
         const data = await callApi({ action: 'bootstrap' });
         if (data && data.ok) {
+          isConnected = true;
           setBadge(data.hasKey ? '시트 + Gemini AI 연결됨' : '시트 연결됨 (기본 파서)', false);
           renderAll(data);
         } else {
+          isConnected = false;
           setBadge('연결 확인 필요', true);
           showReply((data && data.reply) || '시트 연결에 실패했습니다.', true);
         }
       } catch (err) {
+        isConnected = false;
         setBadge('연결 오류', true);
         showReply('구글 시트 API 연결에 실패했습니다. Apps Script 배포 권한이 "모든 사용자"인지 확인해 주세요.', true);
       }
@@ -516,6 +613,8 @@
           appState.dailyStats = res.dailyStats || [];
           renderWeeklyChart();
           renderHistoryList();
+        } else if (res && res.reply) {
+          showReply(res.reply, true);
         }
       } catch (err) {
         showReply('전체 기록 불러오기 실패: ' + err.message, true);
@@ -544,6 +643,7 @@
         renderWeeklyChart();
         renderHistoryList();
       }
+      if (isBusy) setBusy(true);
     }
 
     function renderLogCards(logs, emptyMsg) {
@@ -554,14 +654,14 @@
         <div class="log-item">
           <div class="log-main">
             <div class="log-top">
-              <span class="cat-tag">${escapeHtml(item.category)}</span>
-              <span>${escapeHtml(item.detail || item.category)} ${item.value !== '' ? escapeHtml(String(item.value)) + escapeHtml(item.unit) : ''}</span>
+              <span class="cat-tag">${escapeHtml(item.category || '')}</span>
+              <span>${escapeHtml(item.detail || item.category || '')} ${hasVal(item.value) ? escapeHtml(String(item.value)) + escapeHtml(item.unit || '') : ''}</span>
             </div>
-            <div class="log-meta">${escapeHtml(item.date)} ${escapeHtml(item.time)}${item.memo ? ' · ' + escapeHtml(item.memo) : ''}</div>
+            <div class="log-meta">${escapeHtml(item.date || '')} ${escapeHtml(item.time || '')}${item.memo ? ' · ' + escapeHtml(item.memo) : ''}</div>
           </div>
           <div class="log-actions">
-            <button class="mini-btn" onclick='openEdit(${JSON.stringify(item)})'>수정</button>
-            <button class="mini-btn del" onclick="removeLog('${escapeHtml(item.id)}')">삭제</button>
+            <button class="mini-btn" data-action="edit-log" data-id="${escapeHtml(item.id)}">수정</button>
+            <button class="mini-btn del" data-action="delete-log" data-id="${escapeHtml(item.id)}">삭제</button>
           </div>
         </div>
       `).join('');
@@ -572,7 +672,7 @@
       const now = new Date();
       for (let d = 6; d >= 0; d--) {
         const dt = new Date(now.getTime() - d * 86400000);
-        const k = dt.toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+        const k = getKstDateStr(dt);
         map[k] = { date: k, formulaMl: 0 };
       }
       (logs || []).forEach(item => {
@@ -591,7 +691,7 @@
       const maxVal = Math.max(100, ...stats.map(x => x.formulaMl || 0));
       container.innerHTML = stats.map(d => {
         const pct = Math.round(((d.formulaMl || 0) / maxVal) * 100);
-        const mmdd = d.date.slice(5);
+        const mmdd = String(d.date || '').slice(5);
         return `
           <div class="bar-col">
             <div class="bar-val">${d.formulaMl || 0}</div>
@@ -614,31 +714,32 @@
         }
         el.innerHTML = meds.map(m => {
           const metrics = [
-            m.weightKg !== '' ? `체중 ${m.weightKg}kg` : '',
-            m.heightCm !== '' ? `신장 ${m.heightCm}cm` : '',
-            m.headCm !== '' ? `머리둘레 ${m.headCm}cm` : ''
+            hasVal(m.weightKg) ? `체중 ${m.weightKg}kg` : '',
+            hasVal(m.heightCm) ? `신장 ${m.heightCm}cm` : '',
+            hasVal(m.headCm) ? `머리둘레 ${m.headCm}cm` : ''
           ].filter(Boolean).join(' · ');
           return `
             <div class="log-item">
               <div class="log-main">
                 <div class="log-top">
-                  <span class="cat-tag">${escapeHtml(m.type)}</span>
+                  <span class="cat-tag">${escapeHtml(m.type || '')}</span>
                   <span>${escapeHtml(m.hospitalOrItem || m.diagnosisOrVaccine || '-')}</span>
                 </div>
                 <div class="log-meta">
-                  ${escapeHtml(m.date)}${metrics ? ' · ' + escapeHtml(metrics) : ''}
+                  ${escapeHtml(m.date || '')}${metrics ? ' · ' + escapeHtml(metrics) : ''}
                   ${m.diagnosisOrVaccine ? '<br>내용: ' + escapeHtml(m.diagnosisOrVaccine) : ''}
                   ${m.prescriptionOrMemo ? '<br>메모: ' + escapeHtml(m.prescriptionOrMemo) : ''}
                   ${m.nextDate ? '<br>다음 예정일: ' + escapeHtml(m.nextDate) : ''}
                 </div>
               </div>
               <div class="log-actions">
-                <button class="mini-btn" onclick='openEditMed(${JSON.stringify(m)})'>수정</button>
-                <button class="mini-btn del" onclick="removeMed(${Number(m.rowNum)})">삭제</button>
+                <button class="mini-btn" data-action="edit-med" data-row="${Number(m.rowNum)}">수정</button>
+                <button class="mini-btn del" data-action="delete-med" data-row="${Number(m.rowNum)}">삭제</button>
               </div>
             </div>
           `;
         }).join('');
+        if (isBusy) setBusy(true);
         return;
       }
 
@@ -650,12 +751,13 @@
         if (fDate && item.date !== fDate) return false;
         if (fCat && item.category !== fCat) return false;
         if (fKey) {
-          const hay = `${item.category} ${item.detail} ${item.memo} ${item.value}${item.unit}`.toLowerCase();
+          const hay = `${item.category || ''} ${item.detail || ''} ${item.memo || ''} ${item.value ?? ''}${item.unit || ''}`.toLowerCase();
           if (!hay.includes(fKey)) return false;
         }
         return true;
       });
       el.innerHTML = renderLogCards(filtered, '조건에 맞는 기록이 없습니다.');
+      if (isBusy) setBusy(true);
     }
 
     function clearFilters() {
@@ -665,11 +767,12 @@
       renderHistoryList();
     }
 
-    function showReply(msg, isError) {
+    function showReply(msg, isError, speak) {
       const box = document.getElementById('aiReply');
       box.textContent = (isError ? '⚠️ ' : '🤖 ') + msg;
       box.className = 'ai-reply show' + (isError ? ' error' : '');
-      if (!isError && document.getElementById('ttsToggle').checked && 'speechSynthesis' in window) {
+      const shouldSpeak = speak !== undefined ? speak : !isError;
+      if (shouldSpeak && !isError && document.getElementById('ttsToggle').checked && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel();
         const u = new SpeechSynthesisUtterance(msg);
         u.lang = 'ko-KR';
@@ -678,11 +781,12 @@
     }
 
     async function submitPrompt(forcedText, source) {
+      if (isBusy) return;
       const input = document.getElementById('promptInput');
       const text = (forcedText !== undefined ? forcedText : input.value).trim();
       if (!text) return;
       input.value = '';
-      showReply('AI 에이전트가 처리 중입니다...');
+      showReply('AI 에이전트가 처리 중입니다...', false, false);
 
       if (!getGasUrl()) {
         const res = runDemoNaturalLanguage(text);
@@ -691,90 +795,127 @@
         return;
       }
 
+      setBusy(true);
       try {
         const res = await callApi({ action: 'processNaturalLanguage', utterance: text, source: source || 'AI텍스트' });
         showReply(res.reply, !res.ok);
-        if (res.ok) renderAll(res);
+        if (res.ok) {
+          renderAll(res);
+        } else if (!input.value) {
+          input.value = text;
+        }
       } catch (err) {
+        if (!input.value) input.value = text;
         showReply('전송 중 오류가 발생했습니다: ' + err.message, true);
+      } finally {
+        setBusy(false);
       }
     }
 
     async function quickLog(category, detail, value, unit) {
+      if (isBusy) return;
       if (!getGasUrl()) {
         const now = new Date();
         demoLogs.unshift({
           id: 'DEMO-' + Date.now(),
-          date: now.toISOString().slice(0, 10),
-          time: now.toTimeString().slice(0, 5),
+          date: getKstDateStr(now),
+          time: getKstTimeStr(now),
           category, detail, value, unit, memo: ''
         });
+        persistDemoLogs();
         showReply(`${detail} ${value}${unit} 기록했습니다. (미리보기)`);
         renderAll(buildDemoState());
         return;
       }
-      showReply(`${detail} 기록 중...`);
+      showReply(`${detail} 기록 중...`, false, false);
+      setBusy(true);
       try {
         const res = await callApi({ action: 'createRecord', record: { category, detail, value, unit, memo: '' }, source: 'UI버튼' });
         showReply(res.reply, !res.ok);
         if (res.ok) renderAll(res);
       } catch (err) {
         showReply('기록 저장 실패: ' + err.message, true);
+      } finally {
+        setBusy(false);
       }
     }
 
     function promptTemp() {
+      if (isBusy) return;
       const val = prompt('연준이 체온을 입력해 주세요 (예: 36.8)', '36.8');
-      if (val && !isNaN(Number(val))) quickLog('체온', '체온측정', Number(val), '℃');
+      if (val === null) return;
+      const num = Number(val.trim());
+      if (!val.trim() || isNaN(num) || num < 30 || num > 45) {
+        showReply('체온은 30.0 ~ 45.0℃ 사이의 숫자로 입력해 주세요.', true);
+        return;
+      }
+      quickLog('체온', '체온측정', num, '℃');
     }
 
     async function removeLog(id) {
-      if (!confirm('이 기록을 삭제할까요?')) return;
+      if (isBusy) return;
+      const target = (appState.recentLogs || []).find(x => String(x.id) === String(id));
+      const label = target
+        ? `${target.detail || target.category}${hasVal(target.value) ? ' ' + target.value + (target.unit || '') : ''} (${target.time || target.date || ''})`
+        : '이';
+      if (!confirm(`${label} 기록을 삭제할까요?`)) return;
       if (!getGasUrl()) {
-        demoLogs = demoLogs.filter(x => x.id !== id);
+        demoLogs = demoLogs.filter(x => String(x.id) !== String(id));
+        persistDemoLogs();
         showReply('기록을 삭제했습니다.');
         renderAll(buildDemoState());
         return;
       }
+      setBusy(true);
       try {
         const res = await callApi({ action: 'deleteRecord', id });
         showReply(res.reply, !res.ok);
         if (res.ok) renderAll(res);
       } catch (err) {
         showReply('삭제 실패: ' + err.message, true);
+      } finally {
+        setBusy(false);
       }
     }
 
     function openEdit(item) {
       document.getElementById('editId').value = item.id;
       document.getElementById('editDetail').value = item.detail || '';
-      document.getElementById('editValue').value = item.value !== '' ? item.value : '';
+      document.getElementById('editValue').value = hasVal(item.value) ? item.value : '';
       document.getElementById('editMemo').value = item.memo || '';
       document.getElementById('editModal').classList.add('open');
     }
     function closeEdit() { document.getElementById('editModal').classList.remove('open'); }
 
     async function saveEdit() {
+      if (isBusy) return;
       const id = document.getElementById('editId').value;
       const updates = {
         detail: document.getElementById('editDetail').value,
         value: document.getElementById('editValue').value,
         memo: document.getElementById('editMemo').value
       };
-      closeEdit();
       if (!getGasUrl()) {
-        const target = demoLogs.find(x => x.id === id);
+        const target = demoLogs.find(x => String(x.id) === String(id));
         if (target) Object.assign(target, updates);
+        persistDemoLogs();
+        closeEdit();
         showReply('기록을 수정했습니다.');
         renderAll(buildDemoState());
         return;
       }
+      setBusy(true);
       try {
         const res = await callApi({ action: 'updateRecord', id, updates });
         showReply(res.reply, !res.ok);
-        if (res.ok) renderAll(res);
+        if (res.ok) {
+          closeEdit();
+          renderAll(res);
+        }
       } catch (err) {
         showReply('수정 실패: ' + err.message, true);
+      } finally {
+        setBusy(false);
       }
     }
 
@@ -783,9 +924,9 @@
       document.getElementById('medDate').value = m.date || '';
       document.getElementById('medType').value = m.type || '병원';
       document.getElementById('medHospital').value = m.hospitalOrItem || '';
-      document.getElementById('medWeight').value = m.weightKg !== '' ? m.weightKg : '';
-      document.getElementById('medHeight').value = m.heightCm !== '' ? m.heightCm : '';
-      document.getElementById('medHead').value = m.headCm !== '' ? m.headCm : '';
+      document.getElementById('medWeight').value = hasVal(m.weightKg) ? m.weightKg : '';
+      document.getElementById('medHeight').value = hasVal(m.heightCm) ? m.heightCm : '';
+      document.getElementById('medHead').value = hasVal(m.headCm) ? m.headCm : '';
       document.getElementById('medDiagnosis').value = m.diagnosisOrVaccine || '';
       document.getElementById('medMemo').value = m.prescriptionOrMemo || '';
       document.getElementById('medNextDate').value = m.nextDate || '';
@@ -794,6 +935,7 @@
     function closeEditMed() { document.getElementById('editMedModal').classList.remove('open'); }
 
     async function saveEditMed() {
+      if (isBusy) return;
       const rowNum = Number(document.getElementById('medRowNum').value);
       const updates = {
         date: document.getElementById('medDate').value,
@@ -806,28 +948,46 @@
         prescriptionOrMemo: document.getElementById('medMemo').value,
         nextDate: document.getElementById('medNextDate').value
       };
-      closeEditMed();
+      setBusy(true);
       try {
         const res = await callApi({ action: 'updateMedicalRecord', rowNum, updates });
         showReply(res.reply, !res.ok);
-        if (res.ok) renderAll(res);
+        if (res.ok) {
+          closeEditMed();
+          renderAll(res);
+          if (!res.medicalLogs) await refreshHistory();
+        }
       } catch (err) {
         showReply('병원·성장 기록 수정 실패: ' + err.message, true);
+      } finally {
+        setBusy(false);
       }
     }
 
     async function removeMed(rowNum) {
-      if (!confirm('이 병원·접종·성장 기록을 삭제할까요?')) return;
+      if (isBusy) return;
+      const target = (appState.medicalLogs || []).find(x => Number(x.rowNum) === Number(rowNum));
+      const label = target
+        ? `${target.date || ''} [${target.type || ''}] ${target.hospitalOrItem || target.diagnosisOrVaccine || ''}`.trim()
+        : '이 병원·접종·성장';
+      if (!confirm(`${label} 기록을 삭제할까요?`)) return;
+      setBusy(true);
       try {
         const res = await callApi({ action: 'deleteMedicalRecord', rowNum });
         showReply(res.reply, !res.ok);
-        if (res.ok) renderAll(res);
+        if (res.ok) {
+          renderAll(res);
+          if (!res.medicalLogs) await refreshHistory();
+        }
       } catch (err) {
         showReply('병원·성장 기록 삭제 실패: ' + err.message, true);
+      } finally {
+        setBusy(false);
       }
     }
 
     function toggleVoice() {
+      if (isBusy) return;
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SR) {
         showReply('이 브라우저는 음성 인식을 지원하지 않습니다. 안드로이드는 크롬, 아이폰은 사파리에서 열어주세요.', true);
@@ -902,29 +1062,51 @@
     function closeSettings() { document.getElementById('settingsModal').classList.remove('open'); }
 
     async function saveSettings() {
+      if (isBusy) return;
+      const prevUrl = getGasUrl();
+      const prevPin = getPin();
       const url = document.getElementById('gasUrlInput').value.trim();
       const apiKey = document.getElementById('apiKeyInput').value.trim();
       const pin = document.getElementById('pinInput').value.trim();
       const tts = document.getElementById('ttsToggle').checked;
 
       localStorage.setItem(LS_URL, url);
-      localStorage.setItem(LS_PIN, pin);
       localStorage.setItem(LS_TTS, String(tts));
-      closeSettings();
 
       if (!url) {
+        localStorage.setItem(LS_PIN, pin);
+        closeSettings();
         showReply('Apps Script URL이 비어 있어 미리보기 모드로 동작합니다.');
+        await init();
         return;
       }
 
+      const isChangingPinWhileConnected = (prevUrl === url && isConnected && prevPin !== pin);
+      setBusy(true);
       try {
-        if (apiKey || pin) {
-          const saveRes = await callApi({ action: 'saveSettings', apiKey: apiKey || undefined, newPin: pin });
+        if (isChangingPinWhileConnected) {
+          // 기존 PIN으로 인증한 뒤 새 PIN(또는 PIN 해제)을 서버에 반영
+          const saveRes = await callApi(
+            { action: 'saveSettings', apiKey: apiKey || undefined, newPin: pin },
+            prevPin
+          );
           if (saveRes && saveRes.reply) showReply(saveRes.reply, !saveRes.ok);
+          if (!saveRes || !saveRes.ok) return;
+          localStorage.setItem(LS_PIN, pin);
+        } else {
+          localStorage.setItem(LS_PIN, pin);
+          if (apiKey || (!prevUrl && pin)) {
+            const saveRes = await callApi({ action: 'saveSettings', apiKey: apiKey || undefined, newPin: pin }, pin);
+            if (saveRes && saveRes.reply) showReply(saveRes.reply, !saveRes.ok);
+            if (saveRes && !saveRes.ok) return;
+          }
         }
+        closeSettings();
         await init();
       } catch (err) {
         showReply('설정 저장 중 오류: ' + err.message, true);
+      } finally {
+        setBusy(false);
       }
     }
 
@@ -933,18 +1115,20 @@
     }
 
     function buildDemoState() {
-      const today = new Date().toISOString().slice(0, 10);
+      const today = getKstDateStr();
       let totalFormula = 0, feedCount = 0, peeCount = 0, poopCount = 0, lastFeedTime = '-', lastTemp = '-';
       demoLogs.forEach(i => {
-        if (i.category === '수유') { feedCount++; totalFormula += Number(i.value || 0); if (lastFeedTime === '-') lastFeedTime = i.time; }
-        if (i.category === '기저귀') { if (i.detail.includes('소변')) peeCount++; if (i.detail.includes('대변')) poopCount++; }
-        if (i.category === '체온' && lastTemp === '-') lastTemp = i.value + '℃';
+        if (i.date === today) {
+          if (i.category === '수유') { feedCount++; totalFormula += Number(i.value || 0); if (lastFeedTime === '-') lastFeedTime = i.time; }
+          if (i.category === '기저귀') { if ((i.detail || '').includes('소변')) peeCount++; if ((i.detail || '').includes('대변')) poopCount++; }
+          if (i.category === '체온' && lastTemp === '-') lastTemp = i.value + '℃';
+        }
       });
       return {
         summary: { today, totalFormula, feedCount, peeCount, poopCount, lastFeedTime, lastTemp },
         recentLogs: demoLogs,
         medicalLogs: [],
-        dailyStats: [{ date: today, formulaMl: totalFormula }]
+        dailyStats: computeFallbackDailyStats(demoLogs)
       };
     }
 
@@ -955,34 +1139,41 @@
       }
       if (/(삭제|지워)/.test(text) && demoLogs.length) {
         const removed = demoLogs.shift();
+        persistDemoLogs();
         return { ...buildDemoState(), reply: `최근 기록(${removed.detail} ${removed.value}${removed.unit})을 삭제했습니다.` };
       }
       if (/(수정|고쳐|바꿔|아니고)/.test(text) && demoLogs.length) {
         const nums = text.match(/(\d+(?:\.\d+)?)/g);
         if (nums) demoLogs[0].value = Number(nums[nums.length - 1]);
+        persistDemoLogs();
         return { ...buildDemoState(), reply: `최근 기록을 ${demoLogs[0].value}${demoLogs[0].unit}로 수정했습니다.` };
       }
       const n = (text.match(/(\d+(?:\.\d+)?)/) || [null, 1])[1];
       const now = new Date();
-      const base = { id: 'DEMO-' + Date.now(), date: now.toISOString().slice(0, 10), time: now.toTimeString().slice(0, 5), memo: '' };
+      const base = { id: 'DEMO-' + Date.now(), date: getKstDateStr(now), time: getKstTimeStr(now), memo: '' };
       if (/(분유|모유|수유|먹)/.test(text)) {
         demoLogs.unshift({ ...base, category: '수유', detail: text.includes('모유') ? '모유' : '분유', value: Number(n), unit: 'ml' });
+        persistDemoLogs();
         return { ...buildDemoState(), reply: `분유 ${n}ml 기록했습니다.` };
       }
       if (/(대변|응가|소변|쉬|기저귀)/.test(text)) {
         const d = /(대변|응가)/.test(text) ? '대변' : '소변';
         demoLogs.unshift({ ...base, category: '기저귀', detail: d, value: 1, unit: '회', memo: text });
+        persistDemoLogs();
         return { ...buildDemoState(), reply: `기저귀(${d}) 기록했습니다.` };
       }
       if (/(체온|열|도)/.test(text)) {
         demoLogs.unshift({ ...base, category: '체온', detail: '체온측정', value: Number(n), unit: '℃' });
+        persistDemoLogs();
         return { ...buildDemoState(), reply: `체온 ${n}℃ 기록했습니다.` };
       }
       if (/(목욕|샤워)/.test(text)) {
         demoLogs.unshift({ ...base, category: '목욕', detail: '목욕', value: 1, unit: '회' });
+        persistDemoLogs();
         return { ...buildDemoState(), reply: `목욕 기록을 저장했습니다.` };
       }
       demoLogs.unshift({ ...base, category: '메모', detail: '자유메모', value: '', unit: '', memo: text });
+      persistDemoLogs();
       return { ...buildDemoState(), reply: `메모로 기록했습니다.` };
     }
 

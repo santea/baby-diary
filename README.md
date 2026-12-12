@@ -6,5 +6,5 @@ github pages로 연동
 
 # 서버
 
-github script
+Google Apps Script
 - https://script.google.com/u/2/home/projects/1UUQwn5aeUJDdwQEcMIt0w4M0Uu2z9RFM4x3hd-ippsm8ekesdJJsldiJ/edit
