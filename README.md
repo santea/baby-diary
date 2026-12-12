@@ -1,6 +1,8 @@
 # baby-diary
 
 연준이 육아 기록 PWA 웹
+github pages로 연동
+- https://santea.github.io/baby-diary/
 
 # 서버
 
