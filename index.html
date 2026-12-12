@@ -143,7 +143,7 @@
     .bar-lbl { font-size: 10px; color: var(--muted); margin-top: 5px; }
 
     .log-list { display: flex; flex-direction: column; gap: 8px; }
-    #historyList { touch-action: pan-y; transition: transform 0.18s ease-out, opacity 0.18s ease-out; will-change: transform; }
+    #historyList { min-height: 220px; touch-action: pan-y; transition: transform 0.18s ease-out, opacity 0.18s ease-out; will-change: transform; }
     #historyList.swiping { transition: none; }
     .date-nav-bar {
       display: none; align-items: center; justify-content: space-between; gap: 8px;
@@ -798,7 +798,7 @@
         if (historySubTab !== 'daily') return false;
         if (!/^\d{4}-\d{2}-\d{2}$/.test(document.getElementById('filterDate').value)) return false;
         if (document.querySelector('.modal-bg.open')) return false;
-        if (target && target.closest('input, select, textarea, button, a')) return false;
+        if (target && target.closest('input, select, textarea, button, a, .composer')) return false;
         return true;
       }
 
@@ -808,7 +808,7 @@
         listEl.style.opacity = '';
       }
 
-      panel.addEventListener('touchstart', (e) => {
+      document.addEventListener('touchstart', (e) => {
         if (e.touches.length !== 1 || !canSwipeDate(e.target)) {
           tracking = false;
           return;
@@ -819,7 +819,7 @@
         horizontalLocked = false;
       }, { passive: true });
 
-      panel.addEventListener('touchmove', (e) => {
+      document.addEventListener('touchmove', (e) => {
         if (!tracking || e.touches.length !== 1) return;
         const dx = e.touches[0].clientX - startX;
         const dy = e.touches[0].clientY - startY;
@@ -842,7 +842,7 @@
         }
       }, { passive: true });
 
-      panel.addEventListener('touchend', (e) => {
+      document.addEventListener('touchend', (e) => {
         if (!tracking) return;
         tracking = false;
         const touch = e.changedTouches && e.changedTouches[0];
@@ -860,7 +860,7 @@
         }
       }, { passive: true });
 
-      panel.addEventListener('touchcancel', () => {
+      document.addEventListener('touchcancel', () => {
         tracking = false;
         horizontalLocked = false;
         resetSwipeVisual();
