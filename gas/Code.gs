@@ -44,7 +44,7 @@ function doPost(e) {
     if (action === 'getHistory') {
       return jsonOut_({
         ok: true,
-        ...buildDashboardPayload_(300, 100, 7, false)
+        ...buildDashboardPayload_(0, 0, 7, false)
       });
     }
     if (action === 'processNaturalLanguage') {
@@ -57,7 +57,7 @@ function doPost(e) {
           ok: true,
           record: created,
           reply: `${created.detail || created.category} ${created.value !== '' ? created.value + created.unit : ''} 기록했습니다.`,
-          ...buildDashboardPayload_(100, 50, 7, true)
+          ...buildDashboardPayload_(0, 0, 7, true)
         };
       }));
     }
@@ -67,7 +67,7 @@ function doPost(e) {
         return {
           ...res,
           reply: res.ok ? '기록을 수정했습니다.' : res.message,
-          ...buildDashboardPayload_(100, 50, 7, true)
+          ...buildDashboardPayload_(0, 0, 7, true)
         };
       }));
     }
@@ -77,7 +77,7 @@ function doPost(e) {
         return {
           ...res,
           reply: res.ok ? '기록을 삭제했습니다. (삭제백업 시트에 보관됨)' : res.message,
-          ...buildDashboardPayload_(100, 50, 7, true)
+          ...buildDashboardPayload_(0, 0, 7, true)
         };
       }));
     }
@@ -87,7 +87,7 @@ function doPost(e) {
         return {
           ...res,
           reply: res.ok ? '병원·접종·성장 기록을 수정했습니다.' : res.message,
-          ...buildDashboardPayload_(100, 50, 7, true)
+          ...buildDashboardPayload_(0, 0, 7, true)
         };
       }));
     }
@@ -97,7 +97,7 @@ function doPost(e) {
         return {
           ...res,
           reply: res.ok ? '병원·접종·성장 기록을 삭제했습니다. (삭제백업 시트에 보관됨)' : res.message,
-          ...buildDashboardPayload_(100, 50, 7, true)
+          ...buildDashboardPayload_(0, 0, 7, true)
         };
       }));
     }
@@ -189,7 +189,7 @@ function getAppBootstrap() {
     config: getConfig_(),
     hasKey: Boolean(props.getProperty('GEMINI_API_KEY')),
     hasPin: Boolean(props.getProperty('FAMILY_PIN')),
-    ...buildDashboardPayload_(100, 50, 7, true)
+    ...buildDashboardPayload_(0, 0, 7, true)
   };
 }
 
@@ -596,7 +596,7 @@ function readAllSortedLogs_() {
 
 function getRecentLogs(limit) {
   const all = readAllSortedLogs_();
-  return all.slice(0, limit || 100);
+  return limit && limit > 0 ? all.slice(0, limit) : all;
 }
 
 function getMedicalLogs(limit) {
@@ -624,7 +624,7 @@ function getMedicalLogs(limit) {
     const cmp = b.date.localeCompare(a.date);
     return cmp !== 0 ? cmp : (b.rowNum - a.rowNum);
   });
-  return list.slice(0, limit || 50);
+  return limit && limit > 0 ? list.slice(0, limit) : list;
 }
 
 function computeDailyStatsFromLogs_(logs, days) {
@@ -710,12 +710,12 @@ function getTodaySummary() {
 function buildDashboardPayload_(recentLimit, medLimit, statDays, includeSummary) {
   const allLogs = readAllSortedLogs_();
   const payload = {
-    recentLogs: allLogs.slice(0, recentLimit || 100),
-    medicalLogs: getMedicalLogs(medLimit || 50),
-    dailyStats: computeDailyStatsFromLogs_(allLogs.slice(0, 500), statDays || 7)
+    recentLogs: recentLimit && recentLimit > 0 ? allLogs.slice(0, recentLimit) : allLogs,
+    medicalLogs: getMedicalLogs(medLimit),
+    dailyStats: computeDailyStatsFromLogs_(allLogs, statDays || 7)
   };
   if (includeSummary) {
-    payload.summary = computeTodaySummaryFromLogs_(allLogs.slice(0, 200));
+    payload.summary = computeTodaySummaryFromLogs_(allLogs);
   }
   return payload;
 }
@@ -776,7 +776,7 @@ function processNaturalLanguage(utterance, source) {
     ok: true,
     reply: plan.reply || '요청하신 작업을 처리했습니다.',
     actions: results,
-    ...buildDashboardPayload_(100, 50, 7, true)
+    ...buildDashboardPayload_(0, 0, 7, true)
   };
 }
 

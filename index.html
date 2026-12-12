@@ -661,6 +661,62 @@
       }
     }
 
+    function isMedicalRepresentedInDaily(m, dailyLogs) {
+      const mDate = String(m.date || '').trim();
+      const mType = String(m.type || '').trim();
+      const mHosp = String(m.hospitalOrItem || '').trim();
+      const mDiag = String(m.diagnosisOrVaccine || '').trim();
+      return dailyLogs.some(log => {
+        if (String(log.date || '').trim() !== mDate) return false;
+        if (String(log.category || '').trim() !== mType) return false;
+        const detail = String(log.detail || '').trim();
+        const memo = String(log.memo || '').trim();
+        if (mHosp && (detail === mHosp || memo.includes(mHosp))) return true;
+        if (mDiag && (detail === mDiag || memo.includes(mDiag))) return true;
+        if (detail === mType) return true;
+        return false;
+      });
+    }
+
+    function getMergedDailyLogs() {
+      const daily = (appState.recentLogs || []).map(item => ({ ...item, _isMedicalOnly: false }));
+      const meds = appState.medicalLogs || [];
+      meds.forEach(m => {
+        if (isMedicalRepresentedInDaily(m, daily)) return;
+        const metrics = [
+          hasVal(m.weightKg) ? `체중 ${m.weightKg}kg` : '',
+          hasVal(m.heightCm) ? `신장 ${m.heightCm}cm` : '',
+          hasVal(m.headCm) ? `머리둘레 ${m.headCm}cm` : ''
+        ].filter(Boolean).join(' · ');
+        const memoParts = [
+          metrics,
+          (m.diagnosisOrVaccine && m.diagnosisOrVaccine !== m.hospitalOrItem) ? m.diagnosisOrVaccine : '',
+          m.prescriptionOrMemo || '',
+          m.nextDate ? `다음 예정일: ${m.nextDate}` : ''
+        ].filter(Boolean);
+        daily.push({
+          id: `MED-ROW-${m.rowNum}`,
+          date: m.date || '',
+          time: '',
+          category: m.type || '병원',
+          detail: m.hospitalOrItem || m.diagnosisOrVaccine || m.type || '기록',
+          value: '',
+          unit: '',
+          memo: memoParts.join(' · '),
+          _isMedicalOnly: true,
+          _rowNum: Number(m.rowNum)
+        });
+      });
+      daily.sort((a, b) => {
+        const dateCmp = String(b.date || '').localeCompare(String(a.date || ''));
+        if (dateCmp !== 0) return dateCmp;
+        const tA = normalizeToInputTime(a.time) || '00:00';
+        const tB = normalizeToInputTime(b.time) || '00:00';
+        return tB.localeCompare(tA);
+      });
+      return daily;
+    }
+
     function renderAll(data) {
       if (data.summary) appState.summary = data.summary;
       if (data.recentLogs) appState.recentLogs = data.recentLogs;
@@ -676,7 +732,7 @@
       document.getElementById('kpiTemp').textContent = s.lastTemp || '-';
 
       const listEl = document.getElementById('logList');
-      const homeLogs = (appState.recentLogs || []).slice(0, 15);
+      const homeLogs = getMergedDailyLogs().slice(0, 15);
       listEl.innerHTML = renderLogCards(homeLogs, '아직 기록이 없습니다. 아래 🎤 마이크 버튼이나 빠른 기록을 눌러 시작해 보세요.');
 
       if (document.getElementById('viewHistory').classList.contains('active')) {
@@ -697,11 +753,14 @@
               <span class="cat-tag">${escapeHtml(item.category || '')}</span>
               <span>${escapeHtml(item.detail || item.category || '')} ${hasVal(item.value) ? escapeHtml(String(item.value)) + escapeHtml(item.unit || '') : ''}</span>
             </div>
-            <div class="log-meta">${escapeHtml(item.date || '')} ${escapeHtml(item.time || '')}${item.memo ? ' · ' + escapeHtml(item.memo) : ''}</div>
+            <div class="log-meta">${escapeHtml(item.date || '')}${item.time ? ' ' + escapeHtml(item.time) : ''}${item.memo ? ' · ' + escapeHtml(item.memo) : ''}</div>
           </div>
           <div class="log-actions">
-            <button class="mini-btn" data-action="edit-log" data-id="${escapeHtml(item.id)}">수정</button>
-            <button class="mini-btn del" data-action="delete-log" data-id="${escapeHtml(item.id)}">삭제</button>
+            ${item._isMedicalOnly
+              ? `<button class="mini-btn" data-action="edit-med" data-row="${Number(item._rowNum)}">수정</button>
+                 <button class="mini-btn del" data-action="delete-med" data-row="${Number(item._rowNum)}">삭제</button>`
+              : `<button class="mini-btn" data-action="edit-log" data-id="${escapeHtml(item.id)}">수정</button>
+                 <button class="mini-btn del" data-action="delete-log" data-id="${escapeHtml(item.id)}">삭제</button>`}
           </div>
         </div>
       `).join('');
@@ -918,7 +977,7 @@
       const fCat = document.getElementById('filterCat').value;
       const fKey = document.getElementById('filterKeyword').value.trim().toLowerCase();
 
-      const filtered = (appState.recentLogs || []).filter(item => {
+      const filtered = getMergedDailyLogs().filter(item => {
         if (fDate && item.date !== fDate) return false;
         if (fCat && item.category !== fCat) return false;
         if (fKey) {
