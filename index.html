@@ -219,12 +219,15 @@
     .field input[type="password"],
     .field input[type="url"],
     .field input[type="date"],
+    .field input[type="time"],
     .field input[type="number"],
     .field select {
-      width: 100%; padding: 9px 10px;
+      width: 100%; max-width: 100%; min-width: 0; padding: 9px 10px;
       border: 1px solid var(--border); border-radius: 10px; font-size: 14px; background: #fff;
     }
     .field-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .field-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .field-grid .field, .field-grid-2 .field { min-width: 0; }
     .hint { font-size: 11px; color: var(--muted); margin-top: 3px; line-height: 1.4; }
     .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
   </style>
@@ -363,9 +366,13 @@
     <div class="modal">
       <h3>일일기록 수정</h3>
       <input id="editId" type="hidden" />
-      <div class="field"><label>세부항목</label><input id="editDetail" type="text" /></div>
-      <div class="field"><label>수치</label><input id="editValue" type="number" step="0.1" /></div>
-      <div class="field"><label>메모</label><input id="editMemo" type="text" /></div>
+      <div class="field-grid-2">
+        <div class="field"><label for="editDate">날짜</label><input id="editDate" type="date" /></div>
+        <div class="field"><label for="editTime">시간</label><input id="editTime" type="time" /></div>
+      </div>
+      <div class="field"><label for="editDetail">세부항목</label><input id="editDetail" type="text" /></div>
+      <div class="field"><label for="editValue">수치</label><input id="editValue" type="number" step="0.1" /></div>
+      <div class="field"><label for="editMemo">메모</label><input id="editMemo" type="text" /></div>
       <div class="modal-actions">
         <button class="icon-btn" onclick="closeEdit()">취소</button>
         <button id="editSaveBtn" class="send-btn" onclick="saveEdit()">수정 저장</button>
@@ -878,26 +885,91 @@
       }
     }
 
+    let editingLogOriginal = null;
+
+    function normalizeToInputDate(s) {
+      const raw = String(s || '').trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+      const m = raw.match(/^(\d{4})[./-\s]+(\d{1,2})[./-\s]+(\d{1,2})\.?$/);
+      if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+      return '';
+    }
+
+    function normalizeToInputTime(s) {
+      const raw = String(s || '').trim();
+      const ampm = raw.match(/^(오전|오후)\s*(\d{1,2}):(\d{2})/);
+      if (ampm) {
+        let h = Number(ampm[2]);
+        const min = Number(ampm[3]);
+        if (ampm[1] === '오후' && h < 12) h += 12;
+        if (ampm[1] === '오전' && h === 12) h = 0;
+        if (h >= 0 && h <= 23 && min >= 0 && min <= 59) {
+          return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+        }
+      }
+      const m = raw.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+      if (m) {
+        const h = Number(m[1]);
+        const min = Number(m[2]);
+        if (h >= 0 && h <= 23 && min >= 0 && min <= 59) {
+          return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+        }
+      }
+      return '';
+    }
+
     function openEdit(item) {
+      const initDate = normalizeToInputDate(item.date);
+      const initTime = normalizeToInputTime(item.time);
+      editingLogOriginal = { ...item, initDate, initTime };
       document.getElementById('editId').value = item.id;
+      document.getElementById('editDate').value = initDate;
+      document.getElementById('editTime').value = initTime;
       document.getElementById('editDetail').value = item.detail || '';
       document.getElementById('editValue').value = hasVal(item.value) ? item.value : '';
       document.getElementById('editMemo').value = item.memo || '';
       document.getElementById('editModal').classList.add('open');
     }
-    function closeEdit() { document.getElementById('editModal').classList.remove('open'); }
+    function closeEdit() {
+      editingLogOriginal = null;
+      document.getElementById('editModal').classList.remove('open');
+    }
 
     async function saveEdit() {
       if (isBusy) return;
       const id = document.getElementById('editId').value;
+      const orig = (editingLogOriginal && String(editingLogOriginal.id) === String(id))
+        ? editingLogOriginal
+        : null;
+      const dateVal = document.getElementById('editDate').value.trim();
+      const timeVal = document.getElementById('editTime').value.trim();
+
+      if ((orig && orig.initDate && !dateVal) || (orig && orig.initTime && !timeVal)) {
+        showReply('날짜와 시간을 비워둘 수 없습니다.', true);
+        return;
+      }
+
       const updates = {
         detail: document.getElementById('editDetail').value,
         value: document.getElementById('editValue').value,
         memo: document.getElementById('editMemo').value
       };
+      if (dateVal && (!orig || dateVal !== orig.initDate)) {
+        updates.date = dateVal;
+      }
+      if (timeVal && (!orig || timeVal !== orig.initTime)) {
+        updates.time = timeVal;
+      }
+
       if (!getGasUrl()) {
         const target = demoLogs.find(x => String(x.id) === String(id));
-        if (target) Object.assign(target, updates);
+        if (target) {
+          Object.assign(target, updates);
+          if (updates.value !== undefined) {
+            target.value = updates.value === '' ? '' : Number(updates.value);
+          }
+          demoLogs.sort((a, b) => (`${b.date} ${b.time}`).localeCompare(`${a.date} ${a.time}`));
+        }
         persistDemoLogs();
         closeEdit();
         showReply('기록을 수정했습니다.');
