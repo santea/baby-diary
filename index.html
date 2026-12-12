@@ -257,10 +257,20 @@
       border-radius: 999px; padding: 1px 4px; font-size: 9px; font-weight: 800; line-height: 1.1;
       cursor: pointer; box-shadow: 0 1px 2px rgba(15,23,42,0.18); white-space: nowrap;
     }
+    .wp-sleep-blk.selected, .wp-feed-pill.selected {
+      box-shadow: 0 0 0 2px #0f172a, 0 2px 6px rgba(15,23,42,0.28);
+      z-index: 7;
+    }
     .wp-detail-card {
+      position: sticky; top: 8px; z-index: 15;
       background: var(--surface); border: 1px solid var(--border);
-      border-radius: 14px; padding: 10px 12px; font-size: 12px; color: var(--muted);
+      border-radius: 14px; padding: 9px 12px; font-size: 12px; color: var(--muted);
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-bottom: 8px;
+      box-shadow: 0 2px 8px rgba(15,23,42,0.06);
+    }
+    .wp-detail-card.active {
+      background: #eff6ff; border-color: #93c5fd; color: var(--text);
     }
     .log-item {
       background: var(--surface); border: 1px solid var(--border);
@@ -455,6 +465,10 @@
           <span>터치 시 상세보기</span>
         </div>
 
+        <div id="wpDetailCard" class="wp-detail-card">
+          <span>타임라인의 <strong>수면 막대</strong>나 <strong>수유 숫자</strong>를 터치하면 바로 여기에 표시됩니다.</span>
+        </div>
+
         <div class="wp-cal-card">
           <div class="wp-cal-head">
             <div style="font-size:10px;color:var(--muted);text-align:right;align-self:end;padding-right:2px;">시</div>
@@ -464,10 +478,6 @@
             <div id="wpHourLabels" class="wp-hours"></div>
             <div id="wpDayColumns" style="display:contents;"></div>
           </div>
-        </div>
-
-        <div id="wpDetailCard" class="wp-detail-card">
-          <span>타임라인의 <strong>수면 막대</strong>나 <strong>수유 숫자</strong>를 터치하면 상세 정보가 표시됩니다.</span>
         </div>
       </div>
 
@@ -1034,9 +1044,12 @@
 
       document.querySelectorAll('#wpDayColumns button[data-wpkind]').forEach(btn => {
         btn.addEventListener('click', () => {
+          document.querySelectorAll('#wpDayColumns button.selected').forEach(el => el.classList.remove('selected'));
+          btn.classList.add('selected');
           const d = days[Number(btn.dataset.wpday)];
           const idx = Number(btn.dataset.wpidx);
           const card = document.getElementById('wpDetailCard');
+          card.classList.add('active');
           if (btn.dataset.wpkind === 'sleep') {
             const s = d.sleeps[idx];
             const tag = s.kind === 'night' ? '🌙 밤잠' : '☁️ 낮잠';
