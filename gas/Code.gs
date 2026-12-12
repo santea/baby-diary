@@ -13,7 +13,7 @@ const SHEET_MEDICAL = '병원_예방접종_성장';
 const SHEET_CONFIG = '설정';
 const SHEET_BACKUP = '삭제백업';
 const TZ = 'Asia/Seoul';
-const LOCK_TIMEOUT_MS = 10000;
+const LOCK_TIMEOUT_MS = 15000;
 
 function doGet(e) {
   return jsonOut_({
@@ -83,7 +83,7 @@ function doPost(e) {
     }
     if (action === 'updateMedicalRecord') {
       return jsonOut_(withScriptLock_(() => {
-        const res = updateMedicalRecord(req.rowNum, req.updates || {});
+        const res = updateMedicalRecord(req.rowNum, req.updates || {}, req.expected);
         return {
           ...res,
           reply: res.ok ? '병원·접종·성장 기록을 수정했습니다.' : res.message,
@@ -93,7 +93,7 @@ function doPost(e) {
     }
     if (action === 'deleteMedicalRecord') {
       return jsonOut_(withScriptLock_(() => {
-        const res = deleteMedicalRecord(req.rowNum);
+        const res = deleteMedicalRecord(req.rowNum, req.expected);
         return {
           ...res,
           reply: res.ok ? '병원·접종·성장 기록을 삭제했습니다. (삭제백업 시트에 보관됨)' : res.message,
@@ -231,17 +231,37 @@ function backupDeletedRow_(sheetName, rowValues) {
   const backupSheet = getBackupSheet_();
   const formatted = rowValues.map((val, idx) => {
     if (val instanceof Date) {
-      return idx === 2 && sheetName === SHEET_LOG ? formatCellTime_(val) : formatCellDate_(val);
+      if (sheetName === SHEET_LOG && idx === 2) return formatCellTime_(val);
+      if (sheetName === SHEET_LOG && idx === 9) return Utilities.formatDate(val, TZ, 'yyyy-MM-dd HH:mm:ss');
+      return formatCellDate_(val);
     }
     return val;
   });
   backupSheet.appendRow([nowTimestamp_(), sheetName, ...formatted]);
 }
 
+function hasNonEmptyString_(val) {
+  return val !== undefined && val !== null && String(val).trim() !== '';
+}
+
 function toNumberOrEmpty_(val) {
   if (val === undefined || val === null || String(val).trim() === '') return '';
   const num = Number(val);
   return isNaN(num) ? '' : num;
+}
+
+/**
+ * 기존 셀 숫자값을 안전하게 갱신하기 위한 헬퍼:
+ * - undefined / null: 기존 값 유지 (Gemini가 변경하지 않은 필드를 null로 보낼 때 보호)
+ * - '' (빈 문자열): 사용자가 입력란을 비운 경우 ''로 초기화
+ * - 유효한 숫자: Number 변환값 반환
+ * - 숫자가 아닌 잘못된 문자열(NaN): 기존 값을 지우지 않고 그대로 유지
+ */
+function resolveNumericUpdate_(incoming, currentVal) {
+  if (incoming === undefined || incoming === null) return currentVal;
+  if (String(incoming).trim() === '') return '';
+  const num = Number(incoming);
+  return isNaN(num) ? currentVal : num;
 }
 
 function generateId_(dateStr) {
@@ -314,6 +334,11 @@ function createRecord(record, source) {
   return rowToObj_(row);
 }
 
+/**
+ * 일일기록 수정:
+ * 기존 데이터를 보호하기 위해 전체 행(10개 컬럼)을 덮어쓰지 않고,
+ * 실제로 값이 변경된 셀만 개별 업데이트합니다. (ID, 입력방식, 변경 없는 날짜/시간/수식 보존)
+ */
 function updateRecord(id, updates) {
   const sheet = getLogSheet_();
   const lastRow = sheet.getLastRow();
@@ -323,24 +348,69 @@ function updateRecord(id, updates) {
   for (let i = 0; i < values.length; i++) {
     if (String(values[i][0]) === String(id)) {
       const rowNum = i + 2;
-      const current = values[i];
-      const nextVal = updates.value !== undefined
-        ? toNumberOrEmpty_(updates.value)
-        : current[5];
-      const next = [
-        current[0],
-        updates.date !== undefined ? updates.date : formatCellDate_(current[1]),
-        updates.time !== undefined ? updates.time : formatCellTime_(current[2]),
-        updates.category !== undefined ? updates.category : current[3],
-        updates.detail !== undefined ? updates.detail : current[4],
-        nextVal,
-        updates.unit !== undefined ? updates.unit : current[6],
-        updates.memo !== undefined ? updates.memo : current[7],
-        current[8],
-        nowTimestamp_()
-      ];
-      sheet.getRange(rowNum, 1, 1, 10).setValues([next]);
-      return { ok: true, id, updated: rowToObj_(next) };
+      const current = [...values[i]];
+      const cellWrites = [];
+
+      // 필수 필드(날짜, 시간, 카테고리, 단위)는 비어 있지 않은 유효 문자열일 때만 변경 허용
+      if (hasNonEmptyString_(updates.date)) {
+        const nextDate = formatCellDate_(updates.date);
+        if (nextDate !== formatCellDate_(current[1])) {
+          current[1] = nextDate;
+          cellWrites.push({ col: 2, val: nextDate });
+        }
+      }
+      if (hasNonEmptyString_(updates.time)) {
+        const nextTime = String(updates.time).trim();
+        if (nextTime !== formatCellTime_(current[2])) {
+          current[2] = nextTime;
+          cellWrites.push({ col: 3, val: nextTime });
+        }
+      }
+      if (hasNonEmptyString_(updates.category)) {
+        const nextCat = String(updates.category).trim();
+        if (nextCat !== String(current[3] || '')) {
+          current[3] = nextCat;
+          cellWrites.push({ col: 4, val: nextCat });
+        }
+      }
+      if (updates.detail !== undefined && updates.detail !== null) {
+        const nextDetail = String(updates.detail);
+        if (nextDetail !== String(current[4] || '')) {
+          current[4] = nextDetail;
+          cellWrites.push({ col: 5, val: nextDetail });
+        }
+      }
+      if (updates.value !== undefined && updates.value !== null) {
+        const nextVal = resolveNumericUpdate_(updates.value, current[5]);
+        const curNorm = current[5] === '' ? '' : current[5];
+        if (nextVal !== curNorm) {
+          current[5] = nextVal;
+          cellWrites.push({ col: 6, val: nextVal });
+        }
+      }
+      if (hasNonEmptyString_(updates.unit)) {
+        const nextUnit = String(updates.unit).trim();
+        if (nextUnit !== String(current[6] || '')) {
+          current[6] = nextUnit;
+          cellWrites.push({ col: 7, val: nextUnit });
+        }
+      }
+      if (updates.memo !== undefined && updates.memo !== null) {
+        const nextMemo = String(updates.memo);
+        if (nextMemo !== String(current[7] || '')) {
+          current[7] = nextMemo;
+          cellWrites.push({ col: 8, val: nextMemo });
+        }
+      }
+
+      if (cellWrites.length > 0) {
+        const ts = nowTimestamp_();
+        current[9] = ts;
+        cellWrites.push({ col: 10, val: ts });
+        cellWrites.forEach(w => sheet.getRange(rowNum, w.col).setValue(w.val));
+      }
+
+      return { ok: true, id, updated: rowToObj_(current) };
     }
   }
   return { ok: false, message: `ID(${id})를 찾지 못했습니다.` };
@@ -362,35 +432,107 @@ function deleteRecord(id) {
   return { ok: false, message: `ID(${id})를 찾지 못했습니다.` };
 }
 
-function updateMedicalRecord(rowNum, updates) {
+function matchesExpectedMedicalRow_(currentRow, expected) {
+  if (!expected || typeof expected !== 'object') return true;
+  if (expected.date !== undefined && formatCellDate_(currentRow[0]) !== formatCellDate_(expected.date)) {
+    return false;
+  }
+  if (expected.type !== undefined && String(currentRow[1] || '') !== String(expected.type || '')) {
+    return false;
+  }
+  if (expected.hospitalOrItem !== undefined && String(currentRow[2] || '') !== String(expected.hospitalOrItem || '')) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * 병원·예방접종·성장 기록 수정:
+ * 1) expected 스냅샷이 전달된 경우 행 밀림 여부를 먼저 검증해 엉뚱한 행 덮어쓰기를 차단합니다.
+ * 2) 실제로 변경된 셀만 개별 업데이트하여 기존 날짜·구분·수식 셀을 보존합니다.
+ */
+function updateMedicalRecord(rowNum, updates, expected) {
   const sheet = getMedicalSheet_();
   const r = Number(rowNum);
   if (!r || r < 2 || r > sheet.getLastRow()) {
     return { ok: false, message: '수정할 병원·성장 기록 행을 찾지 못했습니다.' };
   }
   const current = sheet.getRange(r, 1, 1, 9).getValues()[0];
-  const next = [
-    updates.date !== undefined ? updates.date : formatCellDate_(current[0]),
-    updates.type !== undefined ? updates.type : current[1],
-    updates.hospitalOrItem !== undefined ? updates.hospitalOrItem : current[2],
-    updates.weightKg !== undefined ? toNumberOrEmpty_(updates.weightKg) : current[3],
-    updates.heightCm !== undefined ? toNumberOrEmpty_(updates.heightCm) : current[4],
-    updates.headCm !== undefined ? toNumberOrEmpty_(updates.headCm) : current[5],
-    updates.diagnosisOrVaccine !== undefined ? updates.diagnosisOrVaccine : current[6],
-    updates.prescriptionOrMemo !== undefined ? updates.prescriptionOrMemo : current[7],
-    updates.nextDate !== undefined ? updates.nextDate : formatCellDate_(current[8])
-  ];
-  sheet.getRange(r, 1, 1, 9).setValues([next]);
+  if (!matchesExpectedMedicalRow_(current, expected)) {
+    return {
+      ok: false,
+      message: '다른 기기나 시트에서 목록 순서가 변경되었습니다. 🔄 새로고침 후 다시 시도해 주세요.'
+    };
+  }
+
+  const cellWrites = [];
+
+  if (hasNonEmptyString_(updates.date)) {
+    const nextDate = formatCellDate_(updates.date);
+    if (nextDate !== formatCellDate_(current[0])) {
+      cellWrites.push({ col: 1, val: nextDate });
+    }
+  }
+  if (hasNonEmptyString_(updates.type)) {
+    const nextType = String(updates.type).trim();
+    if (nextType !== String(current[1] || '')) {
+      cellWrites.push({ col: 2, val: nextType });
+    }
+  }
+  if (updates.hospitalOrItem !== undefined && updates.hospitalOrItem !== null) {
+    const nextHosp = String(updates.hospitalOrItem);
+    if (nextHosp !== String(current[2] || '')) {
+      cellWrites.push({ col: 3, val: nextHosp });
+    }
+  }
+  if (updates.weightKg !== undefined && updates.weightKg !== null) {
+    const nextW = resolveNumericUpdate_(updates.weightKg, current[3]);
+    if (nextW !== current[3]) cellWrites.push({ col: 4, val: nextW });
+  }
+  if (updates.heightCm !== undefined && updates.heightCm !== null) {
+    const nextH = resolveNumericUpdate_(updates.heightCm, current[4]);
+    if (nextH !== current[4]) cellWrites.push({ col: 5, val: nextH });
+  }
+  if (updates.headCm !== undefined && updates.headCm !== null) {
+    const nextHead = resolveNumericUpdate_(updates.headCm, current[5]);
+    if (nextHead !== current[5]) cellWrites.push({ col: 6, val: nextHead });
+  }
+  if (updates.diagnosisOrVaccine !== undefined && updates.diagnosisOrVaccine !== null) {
+    const nextDiag = String(updates.diagnosisOrVaccine);
+    if (nextDiag !== String(current[6] || '')) {
+      cellWrites.push({ col: 7, val: nextDiag });
+    }
+  }
+  if (updates.prescriptionOrMemo !== undefined && updates.prescriptionOrMemo !== null) {
+    const nextMemo = String(updates.prescriptionOrMemo);
+    if (nextMemo !== String(current[7] || '')) {
+      cellWrites.push({ col: 8, val: nextMemo });
+    }
+  }
+  if (updates.nextDate !== undefined && updates.nextDate !== null) {
+    const nextDue = String(updates.nextDate).trim() === '' ? '' : formatCellDate_(updates.nextDate);
+    if (nextDue !== formatCellDate_(current[8])) {
+      cellWrites.push({ col: 9, val: nextDue });
+    }
+  }
+
+  cellWrites.forEach(w => sheet.getRange(r, w.col).setValue(w.val));
   return { ok: true, rowNum: r };
 }
 
-function deleteMedicalRecord(rowNum) {
+function deleteMedicalRecord(rowNum, expected) {
   const sheet = getMedicalSheet_();
   const r = Number(rowNum);
   if (!r || r < 2 || r > sheet.getLastRow()) {
     return { ok: false, message: '삭제할 병원·성장 기록 행을 찾지 못했습니다.' };
   }
   const current = sheet.getRange(r, 1, 1, 9).getValues()[0];
+  if (!matchesExpectedMedicalRow_(current, expected)) {
+    return {
+      ok: false,
+      message: '다른 기기나 시트에서 목록 순서가 변경되었습니다. 🔄 새로고침 후 다시 시도해 주세요.'
+    };
+  }
   backupDeletedRow_(SHEET_MEDICAL, current);
   sheet.deleteRow(r);
   return { ok: true, rowNum: r };
@@ -398,12 +540,22 @@ function deleteMedicalRecord(rowNum) {
 
 function formatCellDate_(val) {
   if (val instanceof Date) return Utilities.formatDate(val, TZ, 'yyyy-MM-dd');
-  return String(val || '');
+  const s = String(val || '').trim();
+  const m = s.match(/^(\d{4})[./-\s]+(\d{1,2})[./-\s]+(\d{1,2})\.?$/);
+  if (m) {
+    return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+  }
+  return s;
 }
 
 function formatCellTime_(val) {
   if (val instanceof Date) return Utilities.formatDate(val, TZ, 'HH:mm');
   return String(val || '');
+}
+
+function normalizeTimeForSort_(t) {
+  const m = String(t || '').trim().match(/^(\d{1,2}):(\d{2})/);
+  return m ? `${m[1].padStart(2, '0')}:${m[2]}` : String(t || '');
 }
 
 function rowToObj_(row) {
@@ -417,7 +569,9 @@ function rowToObj_(row) {
     unit: String(row[6] || ''),
     memo: String(row[7] || ''),
     source: String(row[8] || ''),
-    updatedAt: String(row[9] || '')
+    updatedAt: row[9] instanceof Date
+      ? Utilities.formatDate(row[9], TZ, 'yyyy-MM-dd HH:mm:ss')
+      : String(row[9] || '')
   };
 }
 
@@ -432,7 +586,9 @@ function readAllSortedLogs_() {
     indexed.push({ obj: rowToObj_(r), idx });
   });
   indexed.sort((a, b) => {
-    const cmp = (`${b.obj.date} ${b.obj.time}`).localeCompare(`${a.obj.date} ${a.obj.time}`);
+    const keyA = `${a.obj.date} ${normalizeTimeForSort_(a.obj.time)}`;
+    const keyB = `${b.obj.date} ${normalizeTimeForSort_(b.obj.time)}`;
+    const cmp = keyB.localeCompare(keyA);
     return cmp !== 0 ? cmp : (b.idx - a.idx);
   });
   return indexed.map(x => x.obj);
@@ -642,8 +798,8 @@ ${JSON.stringify(recentLogs)}
 1. "지금", "방금"은 현재 날짜/시간, "30분 전" 등은 현재 시각에서 계산한 HH:mm으로 변환.
 2. 한 문장에 여러 기록이 있으면 actions 배열에 여러 CREATE 객체를 넣으세요.
 3. 카테고리가 "병원", "예방접종", "성장"인 경우 medical 객체에 병원명/항목, 체중(kg), 신장(cm), 머리둘레(cm), 진단/접종내용, 처방약/메모, 다음예정일(YYYY-MM-DD)을 추출해 채우세요.
-4. "방금 적은 분유 80을 100으로 고쳐줘"처럼 수정 요청이면 operation:"UPDATE"와 최근 기록의 targetId, updates 객체를 반환.
-5. "방금 기록 지워줘"처럼 삭제 요청이면 operation:"DELETE"와 targetId 반환.
+4. "방금 적은 분유 80을 100으로 고쳐줘"처럼 수정 요청이면 operation:"UPDATE"와 최근 기록의 targetId, 그리고 실제로 변경할 필드만 담은 updates 객체를 반환(변경하지 않는 필드는 updates에 포함하지 마세요).
+5. "방금 기록 지워줘"처럼 명시적인 기록 삭제 요청일 때만 operation:"DELETE"와 targetId 반환.
 6. "오늘 얼마나 먹었어?" 같은 조회/질문이면 actions는 빈 배열([])로 두고 reply에 정확한 답변을 친절하게 작성.
 7. 반드시 유효한 JSON 객체만 출력하세요.
 
@@ -722,14 +878,16 @@ function fallbackKoreanParser_(text, recentLogs, summary) {
       actions: []
     };
   }
-  if (/(삭제|지워|취소)/.test(t) && recentLogs.length > 0) {
+  const isExplicitDelete = /(기록|방금|최근).*(삭제|지워|취소)|^(삭제|지워)/.test(t) && !/예약\s*취소/.test(t);
+  if (isExplicitDelete && recentLogs.length > 0) {
     const target = recentLogs[0];
     return {
       reply: `가장 최근 기록(${target.category} ${target.detail} ${target.value}${target.unit})을 삭제했습니다.`,
       actions: [{ operation: 'DELETE', targetId: target.id }]
     };
   }
-  if (/(수정|고쳐|바꿔|아니고)/.test(t) && recentLogs.length > 0) {
+  const isExplicitUpdate = /(수정|고쳐)/.test(t) || /(?:으로|로)\s*바꿔|기록.*바꿔|아니고\s*\d/.test(t);
+  if (isExplicitUpdate && recentLogs.length > 0) {
     const target = recentLogs[0];
     const nums = t.match(/(\d+(?:\.\d+)?)/g);
     const newVal = nums ? Number(nums[nums.length - 1]) : target.value;
@@ -758,7 +916,7 @@ function fallbackKoreanParser_(text, recentLogs, summary) {
       actions: [{ operation: 'CREATE', category: '기저귀', detail, value: 1, unit: '회', memo: t }]
     };
   }
-  if (/(체온|열|도)/.test(t)) {
+  if (/(체온|미열|고열|\d+(?:\.\d+)?\s*도|열\s*(?:나|있|재|체크|측정))/.test(t)) {
     return {
       reply: `체온 ${num}℃ 기록했습니다.`,
       actions: [{ operation: 'CREATE', category: '체온', detail: '체온측정', value: num, unit: '℃', memo: '' }]
@@ -799,24 +957,22 @@ function syncGoogleTasksWithAI() {
   if (typeof Tasks === 'undefined') {
     throw new Error('Apps Script 편집기 좌측 [서비스 +]에서 Google Tasks API를 먼저 추가해 주세요.');
   }
-  withScriptLock_(() => {
-    const config = getConfig_();
-    const lists = Tasks.Tasklists.list().items || [];
-    const targetList = lists.find(l => l.title === config.taskListName) || lists[0];
-    if (!targetList) return;
+  const config = getConfig_();
+  const lists = Tasks.Tasklists.list().items || [];
+  const targetList = lists.find(l => l.title === config.taskListName) || lists[0];
+  if (!targetList) return;
 
-    const tasksRes = Tasks.Tasks.list(targetList.id, { showCompleted: false, maxResults: 20 });
-    const items = tasksRes.items || [];
-    const babyKeyword = new RegExp(`(${config.babyName}|분유|모유|기저귀|대변|소변|목욕|샤워|체온|병원|접종)`);
+  const tasksRes = Tasks.Tasks.list(targetList.id, { showCompleted: false, maxResults: 20 });
+  const items = tasksRes.items || [];
+  const babyKeyword = new RegExp(`(${config.babyName}|분유|모유|기저귀|대변|소변|목욕|샤워|체온|병원|접종)`);
 
-    items.forEach(task => {
-      if (!task.title) return;
-      if (targetList.title !== config.taskListName && !babyKeyword.test(task.title)) return;
+  items.forEach(task => {
+    if (!task.title) return;
+    if (targetList.title !== config.taskListName && !babyKeyword.test(task.title)) return;
 
-      const result = processNaturalLanguage(task.title, '하이구글(Tasks)');
-      task.status = 'completed';
-      task.notes = `[AI 기록 완료 ${nowTimestamp_()}] ${result.reply}`;
-      Tasks.Tasks.update(task, targetList.id, task.id);
-    });
+    const result = withScriptLock_(() => processNaturalLanguage(task.title, '하이구글(Tasks)'));
+    task.status = 'completed';
+    task.notes = `[AI 기록 완료 ${nowTimestamp_()}] ${result.reply}`;
+    Tasks.Tasks.update(task, targetList.id, task.id);
   });
 }

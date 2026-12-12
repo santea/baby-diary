@@ -919,9 +919,16 @@
       }
     }
 
+    let editingMedOriginal = null;
+
+    function isIsoDateStr(s) {
+      return /^\d{4}-\d{2}-\d{2}$/.test(String(s || '').trim());
+    }
+
     function openEditMed(m) {
+      editingMedOriginal = { ...m };
       document.getElementById('medRowNum').value = m.rowNum;
-      document.getElementById('medDate').value = m.date || '';
+      document.getElementById('medDate').value = isIsoDateStr(m.date) ? m.date : '';
       document.getElementById('medType').value = m.type || '병원';
       document.getElementById('medHospital').value = m.hospitalOrItem || '';
       document.getElementById('medWeight').value = hasVal(m.weightKg) ? m.weightKg : '';
@@ -929,16 +936,25 @@
       document.getElementById('medHead').value = hasVal(m.headCm) ? m.headCm : '';
       document.getElementById('medDiagnosis').value = m.diagnosisOrVaccine || '';
       document.getElementById('medMemo').value = m.prescriptionOrMemo || '';
-      document.getElementById('medNextDate').value = m.nextDate || '';
+      document.getElementById('medNextDate').value = isIsoDateStr(m.nextDate) ? m.nextDate : '';
       document.getElementById('editMedModal').classList.add('open');
     }
-    function closeEditMed() { document.getElementById('editMedModal').classList.remove('open'); }
+    function closeEditMed() {
+      editingMedOriginal = null;
+      document.getElementById('editMedModal').classList.remove('open');
+    }
 
     async function saveEditMed() {
       if (isBusy) return;
       const rowNum = Number(document.getElementById('medRowNum').value);
+      const orig = (editingMedOriginal && Number(editingMedOriginal.rowNum) === rowNum)
+        ? editingMedOriginal
+        : (appState.medicalLogs || []).find(x => Number(x.rowNum) === rowNum);
+      const dateVal = document.getElementById('medDate').value;
+      const nextDateVal = document.getElementById('medNextDate').value;
+
       const updates = {
-        date: document.getElementById('medDate').value,
+        date: dateVal || (orig && orig.date ? orig.date : ''),
         type: document.getElementById('medType').value,
         hospitalOrItem: document.getElementById('medHospital').value,
         weightKg: document.getElementById('medWeight').value,
@@ -946,11 +962,17 @@
         headCm: document.getElementById('medHead').value,
         diagnosisOrVaccine: document.getElementById('medDiagnosis').value,
         prescriptionOrMemo: document.getElementById('medMemo').value,
-        nextDate: document.getElementById('medNextDate').value
+        nextDate: (nextDateVal === '' && orig && orig.nextDate && !isIsoDateStr(orig.nextDate))
+          ? orig.nextDate
+          : nextDateVal
       };
+      const expected = orig
+        ? { date: orig.date || '', type: orig.type || '', hospitalOrItem: orig.hospitalOrItem || '' }
+        : undefined;
+
       setBusy(true);
       try {
-        const res = await callApi({ action: 'updateMedicalRecord', rowNum, updates });
+        const res = await callApi({ action: 'updateMedicalRecord', rowNum, updates, expected });
         showReply(res.reply, !res.ok);
         if (res.ok) {
           closeEditMed();
@@ -971,9 +993,12 @@
         ? `${target.date || ''} [${target.type || ''}] ${target.hospitalOrItem || target.diagnosisOrVaccine || ''}`.trim()
         : '이 병원·접종·성장';
       if (!confirm(`${label} 기록을 삭제할까요?`)) return;
+      const expected = target
+        ? { date: target.date || '', type: target.type || '', hospitalOrItem: target.hospitalOrItem || '' }
+        : undefined;
       setBusy(true);
       try {
-        const res = await callApi({ action: 'deleteMedicalRecord', rowNum });
+        const res = await callApi({ action: 'deleteMedicalRecord', rowNum, expected });
         showReply(res.reply, !res.ok);
         if (res.ok) {
           renderAll(res);
@@ -1137,12 +1162,12 @@
       if (/(얼마나|몇|요약|알려)/.test(text)) {
         return { ...st, reply: `오늘 연준이는 수유 ${st.summary.feedCount}회(총 ${st.summary.totalFormula}ml), 소변 ${st.summary.peeCount}회, 대변 ${st.summary.poopCount}회입니다.` };
       }
-      if (/(삭제|지워)/.test(text) && demoLogs.length) {
+      if ((/(기록|방금|최근).*(삭제|지워|취소)|^(삭제|지워)/.test(text)) && demoLogs.length) {
         const removed = demoLogs.shift();
         persistDemoLogs();
         return { ...buildDemoState(), reply: `최근 기록(${removed.detail} ${removed.value}${removed.unit})을 삭제했습니다.` };
       }
-      if (/(수정|고쳐|바꿔|아니고)/.test(text) && demoLogs.length) {
+      if ((/(수정|고쳐)/.test(text) || /(?:으로|로)\s*바꿔|기록.*바꿔|아니고\s*\d/.test(text)) && demoLogs.length) {
         const nums = text.match(/(\d+(?:\.\d+)?)/g);
         if (nums) demoLogs[0].value = Number(nums[nums.length - 1]);
         persistDemoLogs();
@@ -1162,7 +1187,7 @@
         persistDemoLogs();
         return { ...buildDemoState(), reply: `기저귀(${d}) 기록했습니다.` };
       }
-      if (/(체온|열|도)/.test(text)) {
+      if (/(체온|미열|고열|\d+(?:\.\d+)?\s*도|열\s*(?:나|있|재|체크|측정))/.test(text)) {
         demoLogs.unshift({ ...base, category: '체온', detail: '체온측정', value: Number(n), unit: '℃' });
         persistDemoLogs();
         return { ...buildDemoState(), reply: `체온 ${n}℃ 기록했습니다.` };
