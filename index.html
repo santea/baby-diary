@@ -166,6 +166,102 @@
       cursor: pointer; flex-shrink: 0;
     }
     .date-nav-btn:active { background: #dbeafe; }
+
+    /* Weekly Feeding & Sleep Pattern Timeline */
+    #weeklyPatternSection { display: none; }
+    #weeklyPatternSection.show { display: block; }
+    .wp-top-card {
+      background: linear-gradient(135deg, #eff6ff 0%, #f5f3ff 100%);
+      border: 1px solid #dbeafe;
+      border-radius: 16px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .wp-top-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-bottom: 10px;
+    }
+    .wp-week-nav {
+      display: inline-flex; align-items: center; gap: 4px;
+      background: rgba(255,255,255,0.92); border: 1px solid #bfdbfe;
+      border-radius: 12px; padding: 3px;
+    }
+    .wp-week-btn {
+      border: none; background: transparent; color: #1e40af;
+      font-size: 12px; font-weight: 800; padding: 5px 8px; border-radius: 8px; cursor: pointer;
+    }
+    .wp-week-btn:active { background: #dbeafe; }
+    .wp-week-lbl { font-size: 12px; font-weight: 800; color: #0f172a; padding: 0 4px; font-variant-numeric: tabular-nums; }
+    .wp-seg {
+      display: inline-flex; background: rgba(255,255,255,0.92);
+      border: 1px solid #dbeafe; border-radius: 12px; padding: 3px; gap: 2px;
+    }
+    .wp-seg-btn {
+      border: none; background: transparent; color: var(--muted);
+      font-size: 11px; font-weight: 700; padding: 5px 8px; border-radius: 8px; cursor: pointer;
+    }
+    .wp-seg-btn.active { background: var(--primary); color: #fff; }
+    .wp-kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .wp-kpi {
+      background: rgba(255,255,255,0.95); border: 1px solid #e2e8f0;
+      border-radius: 12px; padding: 9px 11px;
+      box-shadow: 0 1px 2px rgba(15,23,42,0.04);
+    }
+    .wp-kpi-head { display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; color: var(--muted); }
+    .wp-kpi-val { font-size: 16px; font-weight: 800; color: var(--text); margin-top: 3px; font-variant-numeric: tabular-nums; }
+    .wp-kpi-sub { font-size: 11px; color: #4f46e5; font-weight: 700; margin-top: 1px; font-variant-numeric: tabular-nums; }
+    .wp-legend {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 11px; color: var(--muted); padding: 0 4px; margin-bottom: 6px;
+    }
+    .wp-legend-items { display: flex; align-items: center; gap: 10px; }
+    .wp-dot-night { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: #6366f1; margin-right: 3px; vertical-align: -1px; }
+    .wp-dot-day { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: #38bdf8; margin-right: 3px; vertical-align: -1px; }
+    .wp-dot-feed { display: inline-block; width: 10px; height: 10px; border-radius: 999px; background: #f59e0b; margin-right: 3px; vertical-align: -1px; }
+    .wp-cal-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 8px; margin-bottom: 10px;
+    }
+    .wp-cal-head {
+      display: grid; grid-template-columns: 24px repeat(7, minmax(0, 1fr)); gap: 4px;
+      padding-bottom: 6px; border-bottom: 1px solid var(--border);
+    }
+    .wp-day-hdr { text-align: center; border-radius: 8px; padding: 3px 1px; }
+    .wp-day-hdr.today { background: #eff6ff; box-shadow: inset 0 0 0 1px #93c5fd; }
+    .wp-day-num { font-size: 11px; font-weight: 800; line-height: 1.15; }
+    .wp-day-hdr.today .wp-day-num { color: var(--primary); }
+    .wp-day-feed { font-size: 9px; color: #d97706; font-weight: 700; line-height: 1.2; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .wp-day-sleep { font-size: 9px; color: #4f46e5; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+    .wp-cal-body {
+      position: relative; margin-top: 6px; height: 432px;
+      display: grid; grid-template-columns: 24px repeat(7, minmax(0, 1fr)); gap: 4px;
+    }
+    .wp-hours { position: relative; height: 100%; font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .wp-hour-lbl { position: absolute; right: 2px; line-height: 1; }
+    .wp-day-col {
+      position: relative; height: 100%; border-radius: 8px;
+      background: #f8fafc; border: 1px solid #e2e8f0; overflow: hidden;
+    }
+    .wp-night-band { position: absolute; left: 0; right: 0; background: rgba(99,102,241,0.045); pointer-events: none; }
+    .wp-grid-line { position: absolute; left: 0; right: 0; border-top: 1px dashed #e2e8f0; pointer-events: none; }
+    .wp-sleep-blk {
+      position: absolute; left: 2px; right: 2px; border-radius: 5px; border: 1px solid transparent;
+      font-size: 10px; font-weight: 800; display: flex; align-items: center; justify-content: center;
+      padding: 0; cursor: pointer; overflow: hidden; line-height: 1;
+    }
+    .wp-sleep-blk.night { background: rgba(99,102,241,0.82); border-color: #6366f1; color: #fff; }
+    .wp-sleep-blk.day { background: rgba(56,189,248,0.82); border-color: #38bdf8; color: #0f172a; }
+    .wp-feed-pill {
+      position: absolute; left: 50%; transform: translate(-50%, -50%); z-index: 5;
+      border: 1.5px solid #fff; background: #f59e0b; color: #fff;
+      border-radius: 999px; padding: 1px 4px; font-size: 9px; font-weight: 800; line-height: 1.1;
+      cursor: pointer; box-shadow: 0 1px 2px rgba(15,23,42,0.18); white-space: nowrap;
+    }
+    .wp-detail-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 10px 12px; font-size: 12px; color: var(--muted);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
     .log-item {
       background: var(--surface); border: 1px solid var(--border);
       border-radius: 14px; padding: 12px 14px;
@@ -316,8 +412,62 @@
 
       <div class="quick-row" style="margin-bottom: 10px;">
         <button id="subTabDaily" class="pill active" onclick="switchHistorySub('daily')">📋 일일기록</button>
+        <button id="subTabPattern" class="pill" onclick="switchHistorySub('pattern')">📅 주간패턴</button>
         <button id="subTabMedical" class="pill" onclick="switchHistorySub('medical')">🏥 병원·접종·성장</button>
         <button class="pill" onclick="refreshHistory()">🔄 새로고침</button>
+      </div>
+
+      <div id="weeklyPatternSection">
+        <div class="wp-top-card">
+          <div class="wp-top-row">
+            <div class="wp-week-nav">
+              <button id="wpPrevBtn" class="wp-week-btn" type="button" onclick="shiftPatternWeek(-1)">◀</button>
+              <span id="wpWeekLabel" class="wp-week-lbl"></span>
+              <button id="wpNextBtn" class="wp-week-btn" type="button" onclick="shiftPatternWeek(1)">▶</button>
+            </div>
+            <div class="wp-seg">
+              <button class="wp-seg-btn active" type="button" data-wplayer="all" onclick="setPatternLayer('all')">전체</button>
+              <button class="wp-seg-btn" type="button" data-wplayer="feed" onclick="setPatternLayer('feed')">🍼 수유</button>
+              <button class="wp-seg-btn" type="button" data-wplayer="sleep" onclick="setPatternLayer('sleep')">🌙 수면</button>
+            </div>
+          </div>
+          <div class="wp-kpi-grid">
+            <div class="wp-kpi">
+              <div class="wp-kpi-head">🍼 일평균 수유 · 간격</div>
+              <div id="wpKpiFeed" class="wp-kpi-val">0 ml</div>
+              <div id="wpKpiInterval" class="wp-kpi-sub">-</div>
+            </div>
+            <div class="wp-kpi">
+              <div class="wp-kpi-head">🌙 일평균 수면 · 통잠</div>
+              <div id="wpKpiSleep" class="wp-kpi-val">0분</div>
+              <div id="wpKpiMaxSleep" class="wp-kpi-sub">-</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="wp-legend">
+          <div class="wp-legend-items">
+            <span><i class="wp-dot-night"></i>밤잠</span>
+            <span><i class="wp-dot-day"></i>낮잠</span>
+            <span><i class="wp-dot-feed"></i>수유(ml)</span>
+          </div>
+          <span>터치 시 상세보기</span>
+        </div>
+
+        <div class="wp-cal-card">
+          <div class="wp-cal-head">
+            <div style="font-size:10px;color:var(--muted);text-align:right;align-self:end;padding-right:2px;">시</div>
+            <div id="wpDayHeaders" style="display:contents;"></div>
+          </div>
+          <div class="wp-cal-body">
+            <div id="wpHourLabels" class="wp-hours"></div>
+            <div id="wpDayColumns" style="display:contents;"></div>
+          </div>
+        </div>
+
+        <div id="wpDetailCard" class="wp-detail-card">
+          <span>타임라인의 <strong>수면 막대</strong>나 <strong>수유 숫자</strong>를 터치하면 상세 정보가 표시됩니다.</span>
+        </div>
       </div>
 
       <div id="dailyFilterBox" class="filter-card">
@@ -635,12 +785,243 @@
       }
     }
 
+    let patternWeekOffset = 0;
+    let patternLayer = 'all';
+
     function switchHistorySub(sub) {
       historySubTab = sub;
       document.getElementById('subTabDaily').classList.toggle('active', sub === 'daily');
+      document.getElementById('subTabPattern').classList.toggle('active', sub === 'pattern');
       document.getElementById('subTabMedical').classList.toggle('active', sub === 'medical');
       document.getElementById('dailyFilterBox').style.display = sub === 'daily' ? 'block' : 'none';
-      renderHistoryList();
+      document.getElementById('weeklyPatternSection').classList.toggle('show', sub === 'pattern');
+      document.getElementById('historyList').style.display = sub === 'pattern' ? 'none' : 'flex';
+      if (sub === 'pattern') {
+        updateDateNavBar();
+        renderWeeklyPattern();
+      } else {
+        renderHistoryList();
+      }
+    }
+
+    function shiftPatternWeek(delta) {
+      patternWeekOffset += delta;
+      renderWeeklyPattern();
+    }
+
+    function setPatternLayer(layer) {
+      patternLayer = layer;
+      document.querySelectorAll('.wp-seg-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.wplayer === layer);
+      });
+      renderWeeklyPattern();
+    }
+
+    function parseTimeToMins(t) {
+      const norm = normalizeToInputTime(t);
+      if (!norm) return null;
+      const [h, m] = norm.split(':').map(Number);
+      return h * 60 + m;
+    }
+
+    function formatPatternDur(mins) {
+      const mTotal = Math.max(0, Math.round(mins));
+      const h = Math.floor(mTotal / 60);
+      const m = mTotal % 60;
+      if (h === 0) return `${m}분`;
+      if (m === 0) return `${h}시간`;
+      return `${h}시간 ${m}분`;
+    }
+
+    function extractSleepMinutes(item) {
+      const memo = String(item.memo || '');
+      const rangeMatch = memo.match(/(\d{1,2}:\d{2})\s*[~\-～]\s*(\d{1,2}:\d{2})/);
+      if (rangeMatch) {
+        const s = parseTimeToMins(rangeMatch[1]);
+        let e = parseTimeToMins(rangeMatch[2]);
+        if (s !== null && e !== null) {
+          if (e <= s) e += 1440;
+          return { startMins: s, durMins: e - s };
+        }
+      }
+      const startMins = parseTimeToMins(item.time);
+      if (startMins === null) return null;
+      const rawVal = Number(item.value);
+      const unit = String(item.unit || '').trim().toLowerCase();
+      let durMins = 60;
+      if (!isNaN(rawVal) && rawVal > 0) {
+        if (unit.includes('시') || unit === 'h' || unit === 'hr') durMins = Math.round(rawVal * 60);
+        else durMins = Math.round(rawVal);
+      }
+      durMins = Math.max(15, Math.min(720, durMins));
+      return { startMins, durMins };
+    }
+
+    function renderWeeklyPattern() {
+      const todayKst = getKstDateStr();
+      const [ty, tm, td] = todayKst.split('-').map(Number);
+      const todayUtc = new Date(Date.UTC(ty, tm - 1, td));
+      // 일요일 시작 주간 달력 (또는 오늘 기준 7일 주간)
+      const sundayUtc = new Date(todayUtc.getTime() - todayUtc.getUTCDay() * 86400000 + patternWeekOffset * 7 * 86400000);
+      const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
+      const days = [];
+      const dayMap = {};
+
+      for (let i = 0; i < 7; i++) {
+        const dt = new Date(sundayUtc.getTime() + i * 86400000);
+        const dateStr = dt.toISOString().slice(0, 10);
+        const dObj = {
+          date: dateStr,
+          dayNum: String(dt.getUTCDate()),
+          mmdd: dateStr.slice(5).replace('-', '/'),
+          weekday: weekdays[dt.getUTCDay()],
+          isToday: dateStr === todayKst,
+          sleeps: [],
+          feeds: []
+        };
+        days.push(dObj);
+        dayMap[dateStr] = dObj;
+      }
+
+      document.getElementById('wpWeekLabel').textContent = `${days[0].mmdd} ~ ${days[6].mmdd}`;
+
+      const feedTimestamps = [];
+      (appState.recentLogs || []).forEach(item => {
+        if (item.category === '수유' && dayMap[item.date]) {
+          const mins = parseTimeToMins(item.time);
+          if (mins !== null) {
+            const val = Number(item.value);
+            const ml = !isNaN(val) && val > 0 ? val : 0;
+            dayMap[item.date].feeds.push({ mins, ml, item });
+            const [y, m, d] = item.date.split('-').map(Number);
+            feedTimestamps.push(Date.UTC(y, m - 1, d) + mins * 60000);
+          }
+        }
+        if (item.category === '수면') {
+          const parsed = extractSleepMinutes(item);
+          if (!parsed) return;
+          const { startMins, durMins } = parsed;
+          const endMins = startMins + durMins;
+          const isNightWord = /(밤잠|통잠|취침)/.test(`${item.detail || ''} ${item.memo || ''}`);
+          const isNightTime = startMins >= 19 * 60 || startMins < 7 * 60;
+          const kind = (isNightWord || isNightTime) ? 'night' : 'day';
+
+          if (endMins <= 1440) {
+            if (dayMap[item.date]) {
+              dayMap[item.date].sleeps.push({ start: startMins, end: endMins, kind, totalDur: durMins, item });
+            }
+          } else {
+            if (dayMap[item.date]) {
+              dayMap[item.date].sleeps.push({ start: startMins, end: 1440, kind, totalDur: durMins, item });
+            }
+            const nextDate = shiftIsoDate(item.date, 1);
+            if (dayMap[nextDate]) {
+              dayMap[nextDate].sleeps.push({ start: 0, end: endMins - 1440, kind, totalDur: durMins, item });
+            }
+          }
+        }
+      });
+
+      const totalFeedMl = days.reduce((a, d) => a + d.feeds.reduce((s, f) => s + f.ml, 0), 0);
+      const totalFeedCnt = days.reduce((a, d) => a + d.feeds.length, 0);
+      const totalSleepMins = days.reduce((a, d) => a + d.sleeps.reduce((s, x) => s + (x.end - x.start), 0), 0);
+      const maxSleepMins = days.reduce((mx, d) => d.sleeps.reduce((m2, x) => Math.max(m2, x.totalDur), mx), 0);
+
+      feedTimestamps.sort((a, b) => a - b);
+      let intervalSum = 0, intervalCnt = 0;
+      for (let i = 1; i < feedTimestamps.length; i++) {
+        const diff = (feedTimestamps[i] - feedTimestamps[i - 1]) / 60000;
+        if (diff > 15 && diff < 720) { intervalSum += diff; intervalCnt++; }
+      }
+      const activeFeedDays = Math.max(1, days.filter(d => d.feeds.length > 0).length);
+      const activeSleepDays = Math.max(1, days.filter(d => d.sleeps.length > 0).length);
+
+      document.getElementById('wpKpiFeed').textContent = `${Math.round(totalFeedMl / activeFeedDays)} ml`;
+      document.getElementById('wpKpiInterval').textContent = intervalCnt > 0
+        ? `평균 ${formatPatternDur(intervalSum / intervalCnt)} 간격`
+        : `주간 총 ${totalFeedCnt}회`;
+      document.getElementById('wpKpiSleep').textContent = formatPatternDur(totalSleepMins / activeSleepDays);
+      document.getElementById('wpKpiMaxSleep').textContent = maxSleepMins > 0
+        ? `최장 ${formatPatternDur(maxSleepMins)}`
+        : '수면 기록 없음';
+
+      document.getElementById('wpDayHeaders').innerHTML = days.map(d => {
+        const fMl = d.feeds.reduce((s, f) => s + f.ml, 0);
+        const sMin = d.sleeps.reduce((s, x) => s + (x.end - x.start), 0);
+        return `
+          <div class="wp-day-hdr ${d.isToday ? 'today' : ''}">
+            <div class="wp-day-num">${d.dayNum}(${d.weekday})</div>
+            <div class="wp-day-feed">${fMl || '-'}</div>
+            <div class="wp-day-sleep">${sMin ? (sMin / 60).toFixed(1) + 'h' : '-'}</div>
+          </div>
+        `;
+      }).join('');
+
+      let hHtml = '';
+      for (let h = 0; h <= 24; h += 3) {
+        const top = (h / 24) * 100;
+        const tr = h === 24 ? '-100%' : (h === 0 ? '0%' : '-50%');
+        hHtml += `<div class="wp-hour-lbl" style="top:${top}%;transform:translateY(${tr});">${String(h).padStart(2, '0')}</div>`;
+      }
+      document.getElementById('wpHourLabels').innerHTML = hHtml;
+
+      document.getElementById('wpDayColumns').innerHTML = days.map((d, dIdx) => {
+        const grids = [3, 6, 9, 12, 15, 18, 21].map(h =>
+          `<div class="wp-grid-line" style="top:${(h / 24) * 100}%"></div>`
+        ).join('');
+        const nightBands = `
+          <div class="wp-night-band" style="top:0;height:${(7 / 24) * 100}%"></div>
+          <div class="wp-night-band" style="bottom:0;height:${(5 / 24) * 100}%"></div>
+        `;
+        const sleeps = (patternLayer === 'all' || patternLayer === 'sleep')
+          ? d.sleeps.map((s, sIdx) => {
+              const top = (s.start / 1440) * 100;
+              const ht = Math.max(1.8, ((s.end - s.start) / 1440) * 100);
+              const showLbl = (s.end - s.start) >= 90;
+              return `<button type="button" class="wp-sleep-blk ${s.kind}" data-wpkind="sleep" data-wpday="${dIdx}" data-wpidx="${sIdx}" style="top:${top}%;height:${ht}%;">${showLbl ? ((s.end - s.start) / 60).toFixed(1) + 'h' : ''}</button>`;
+            }).join('')
+          : '';
+        const feeds = (patternLayer === 'all' || patternLayer === 'feed')
+          ? d.feeds.map((f, fIdx) => {
+              const top = (f.mins / 1440) * 100;
+              return `<button type="button" class="wp-feed-pill" data-wpkind="feed" data-wpday="${dIdx}" data-wpidx="${fIdx}" style="top:${top}%;">${f.ml || '수유'}</button>`;
+            }).join('')
+          : '';
+        return `<div class="wp-day-col">${nightBands}${grids}${sleeps}${feeds}</div>`;
+      }).join('');
+
+      document.querySelectorAll('#wpDayColumns button[data-wpkind]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const d = days[Number(btn.dataset.wpday)];
+          const idx = Number(btn.dataset.wpidx);
+          const card = document.getElementById('wpDetailCard');
+          if (btn.dataset.wpkind === 'sleep') {
+            const s = d.sleeps[idx];
+            const tag = s.kind === 'night' ? '🌙 밤잠' : '☁️ 낮잠';
+            card.innerHTML = `
+              <div>
+                <div style="font-weight:800;color:var(--text);">${tag} · ${escapeHtml(s.item.date)} ${escapeHtml(s.item.time)} (${formatPatternDur(s.totalDur)})</div>
+                ${s.item.memo ? `<div>${escapeHtml(s.item.memo)}</div>` : ''}
+              </div>
+              <button class="mini-btn" type="button" onclick='openEditById("${escapeHtml(s.item.id)}")'>수정</button>
+            `;
+          } else {
+            const f = d.feeds[idx];
+            card.innerHTML = `
+              <div>
+                <div style="font-weight:800;color:var(--text);">🍼 ${escapeHtml(f.item.detail || '수유')} · ${escapeHtml(f.item.date)} ${escapeHtml(f.item.time)} (${f.ml}ml)</div>
+                ${f.item.memo ? `<div>${escapeHtml(f.item.memo)}</div>` : ''}
+              </div>
+              <button class="mini-btn" type="button" onclick='openEditById("${escapeHtml(f.item.id)}")'>수정</button>
+            `;
+          }
+        });
+      });
+    }
+
+    function openEditById(id) {
+      const item = (appState.recentLogs || []).find(x => String(x.id) === String(id));
+      if (item) openEdit(item);
     }
 
     async function refreshHistory() {
@@ -652,7 +1033,8 @@
           appState.medicalLogs = res.medicalLogs || [];
           appState.dailyStats = res.dailyStats || [];
           renderWeeklyChart();
-          renderHistoryList();
+          if (historySubTab === 'pattern') renderWeeklyPattern();
+          else renderHistoryList();
         } else if (res && res.reply) {
           showReply(res.reply, true);
         }
@@ -737,7 +1119,8 @@
 
       if (document.getElementById('viewHistory').classList.contains('active')) {
         renderWeeklyChart();
-        renderHistoryList();
+        if (historySubTab === 'pattern') renderWeeklyPattern();
+        else renderHistoryList();
       }
       if (isBusy) setBusy(true);
     }
