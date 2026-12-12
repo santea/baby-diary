@@ -1,9 +1,18 @@
-const CACHE_NAME = 'baby-diary-v8';
+const CACHE_NAME = 'baby-diary-v9';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).catch(() => {})
+    caches.open(CACHE_NAME).then(async (cache) => {
+      await Promise.all(
+        ASSETS.map(async (asset) => {
+          try {
+            const res = await fetch(asset, { cache: 'no-store' });
+            if (res && res.ok) await cache.put(asset, res);
+          } catch (_) {}
+        })
+      );
+    }).catch(() => {})
   );
   self.skipWaiting();
 });
@@ -22,8 +31,11 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
+  const isHtmlNav = event.request.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/');
+  const networkReq = isHtmlNav ? new Request(event.request, { cache: 'no-cache' }) : event.request;
+
   event.respondWith(
-    fetch(event.request)
+    fetch(networkReq)
       .then((response) => {
         if (response && response.ok && response.type === 'basic') {
           const copy = response.clone();
@@ -31,6 +43,6 @@ self.addEventListener('fetch', (event) => {
         }
         return response;
       })
-      .catch(() => caches.match(event.request))
+      .catch(() => caches.match(event.request).then((m) => m || (isHtmlNav ? caches.match('./index.html') : undefined)))
   );
 });
