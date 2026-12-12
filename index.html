@@ -773,7 +773,13 @@
         history.replaceState({}, '', location.pathname);
       }
 
-      document.getElementById('todayLabel').textContent = getKstDateStr();
+      const todayKst = getKstDateStr();
+      document.getElementById('todayLabel').textContent = todayKst;
+      const filterDateEl = document.getElementById('filterDate');
+      if (filterDateEl && !filterDateEl.dataset.initialized) {
+        filterDateEl.value = todayKst;
+        filterDateEl.dataset.initialized = '1';
+      }
       document.getElementById('ttsToggle').checked = localStorage.getItem(LS_TTS) !== 'false';
 
       const url = getGasUrl();
@@ -896,14 +902,15 @@
       const todayKst = getKstDateStr();
       const [ty, tm, td] = todayKst.split('-').map(Number);
       const todayUtc = new Date(Date.UTC(ty, tm - 1, td));
-      // 일요일 시작 주간 달력 (또는 오늘 기준 7일 주간)
-      const sundayUtc = new Date(todayUtc.getTime() - todayUtc.getUTCDay() * 86400000 + patternWeekOffset * 7 * 86400000);
+      // 월요일~일요일 기준 주간 달력
+      const dayFromMon = (todayUtc.getUTCDay() + 6) % 7;
+      const mondayUtc = new Date(todayUtc.getTime() - dayFromMon * 86400000 + patternWeekOffset * 7 * 86400000);
       const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
       const days = [];
       const dayMap = {};
 
       for (let i = 0; i < 7; i++) {
-        const dt = new Date(sundayUtc.getTime() + i * 86400000);
+        const dt = new Date(mondayUtc.getTime() + i * 86400000);
         const dateStr = dt.toISOString().slice(0, 10);
         const dObj = {
           date: dateStr,
