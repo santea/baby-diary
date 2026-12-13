@@ -753,7 +753,7 @@ function formatActionReply_(tone, kind, label) {
   const map = {
     warm_short: {
       create: `${L} 남겼어요!`,
-      update: '수정 완료했어요!',
+      update: L ? `${L}로 수정했어요!` : '수정 완료했어요!',
       delete: '기록 삭제했어요! (백업 보관됨)',
       updateMed: '병원·성장 기록 수정했어요!',
       deleteMed: '병원·성장 기록 삭제했어요! (백업 보관됨)',
@@ -762,7 +762,7 @@ function formatActionReply_(tone, kind, label) {
     },
     polite: {
       create: `${L} 기록했습니다.`,
-      update: '기록을 수정했습니다.',
+      update: L ? `${L}로 수정했습니다.` : '기록을 수정했습니다.',
       delete: '기록을 삭제했습니다. (삭제백업 시트에 보관됨)',
       updateMed: '병원·접종·성장 기록을 수정했습니다.',
       deleteMed: '병원·접종·성장 기록을 삭제했습니다. (삭제백업 시트에 보관됨)',
@@ -771,7 +771,7 @@ function formatActionReply_(tone, kind, label) {
     },
     casual: {
       create: `${L} 적었어!`,
-      update: '수정해 뒀어!',
+      update: L ? `${L}로 고쳤어!` : '수정해 뒀어!',
       delete: '삭제했어! (백업 보관)',
       updateMed: '병원·성장 기록 고쳤어!',
       deleteMed: '병원·성장 기록 지웠어! (백업 보관)',
@@ -780,7 +780,7 @@ function formatActionReply_(tone, kind, label) {
     },
     minimal: {
       create: `${L} 완료`,
-      update: '수정 완료',
+      update: L ? `${L} 수정 완료` : '수정 완료',
       delete: '삭제 완료',
       updateMed: '병원 기록 수정 완료',
       deleteMed: '병원 기록 삭제 완료',
@@ -793,17 +793,24 @@ function formatActionReply_(tone, kind, label) {
 
 function sanitizeHistory_(history) {
   if (!Array.isArray(history)) return [];
-  const out = [];
+  const raw = [];
   history.slice(-8).forEach(item => {
     if (!item || typeof item !== 'object') return;
     const text = String(item.text || '').trim().slice(0, 300);
     if (!text) return;
-    out.push({
-      role: item.role === 'model' ? 'model' : 'user',
-      text
-    });
+    const role = item.role === 'model' ? 'model' : 'user';
+    if (raw.length === 0 && role === 'model') return; // Gemini requires leading 'user' turn
+    if (raw.length > 0 && raw[raw.length - 1].role === role) {
+      raw[raw.length - 1].text = `${raw[raw.length - 1].text} / ${text}`.slice(0, 300);
+    } else {
+      raw.push({ role, text });
+    }
   });
-  return out;
+  // Since the current user utterance is appended next, drop any dangling trailing 'user' turn
+  if (raw.length > 0 && raw[raw.length - 1].role === 'user') {
+    raw.pop();
+  }
+  return raw;
 }
 
 function sanitizeQuickReplies_(list) {
@@ -1099,7 +1106,7 @@ function fallbackKoreanParser_(text, recentLogs, summary, history, tone, allowCl
     const newVal = nums ? Number(nums[nums.length - 1]) : target.value;
     return {
       status: 'DONE',
-      reply: formatActionReply_(safeTone, 'create', `${target.detail || target.category} ${newVal}${target.unit}로 수정`),
+      reply: formatActionReply_(safeTone, 'update', `${target.detail || target.category} ${newVal}${target.unit}`),
       actions: [{ operation: 'UPDATE', targetId: target.id, updates: { value: newVal } }]
     };
   }
@@ -1117,10 +1124,11 @@ function fallbackKoreanParser_(text, recentLogs, summary, history, tone, allowCl
         actions: []
       };
     }
+    const feedUnit = (detail === '모유' && /\d+\s*분/.test(t) && !/ml|미리/i.test(t)) ? '분' : 'ml';
     return {
       status: 'DONE',
-      reply: formatActionReply_(safeTone, 'create', `${detail} ${num}ml`),
-      actions: [{ operation: 'CREATE', category: '수유', detail, value: num, unit: 'ml', memo: '' }]
+      reply: formatActionReply_(safeTone, 'create', `${detail} ${num}${feedUnit}`),
+      actions: [{ operation: 'CREATE', category: '수유', detail, value: num, unit: feedUnit, memo: '' }]
     };
   }
 

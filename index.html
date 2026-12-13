@@ -806,11 +806,15 @@
     let historySubTab = 'daily';
     let recognition = null;
     let isListening = false;
+    let isStartingVoice = false;
     let deferredPrompt = null;
     let isBusy = false;
     let isConnected = false;
+    let hasGeminiKey = false;
+    let isFlushingQueue = false;
     let lastKnownKstDate = '';
     let conversationHistory = [];
+    let lastClarifyingQuickReplies = [];
     let conversationTimer = null;
     let conversationStartedByVoice = false;
 
@@ -941,8 +945,14 @@
     }
 
     function enqueueOfflineRecord(record, source) {
+      const now = new Date();
+      const snapshot = {
+        ...record,
+        date: record.date || getKstDateStr(now),
+        time: record.time || getKstTimeStr(now)
+      };
       const q = loadOfflineQueue();
-      q.push({ record, source: source || 'UI버튼', queuedAt: Date.now() });
+      q.push({ record: snapshot, source: source || 'UI버튼', queuedAt: now.getTime() });
       saveOfflineQueue(q);
       updateOfflineBadge();
     }
@@ -955,32 +965,43 @@
     }
 
     async function flushOfflineQueue() {
-      if (!getGasUrl() || !navigator.onLine) return;
+      if (isFlushingQueue || !getGasUrl() || !navigator.onLine) return;
       const q = loadOfflineQueue();
       if (!q.length) return;
-      const remaining = [];
-      let latestData = null;
-      let synced = 0;
-      for (const item of q) {
-        try {
-          const res = await callApi({ action: 'createRecord', record: item.record, source: item.source });
-          if (res && res.ok) {
-            synced++;
-            latestData = res;
-          } else {
+      isFlushingQueue = true;
+      try {
+        const remaining = [];
+        let latestData = null;
+        let synced = 0;
+        for (const item of q) {
+          try {
+            const res = await callApi({ action: 'createRecord', record: item.record, source: item.source });
+            if (res && res.ok) {
+              synced++;
+              latestData = res;
+            } else {
+              remaining.push(item);
+            }
+          } catch (_) {
             remaining.push(item);
           }
-        } catch (_) {
-          remaining.push(item);
         }
-      }
-      saveOfflineQueue(remaining);
-      if (latestData) renderAll(latestData);
-      if (synced > 0 && remaining.length === 0) {
-        showReply(`오프라인 대기 기록 ${synced}건을 시트에 반영했어요!`, false, false);
-        setBadge('시트 + Gemini AI 연결됨', false);
-      } else {
-        updateOfflineBadge();
+        // 재전송 중 새로 쌓인 항목이 있을 수 있으므로 최신 큐와 합산하지 않고 시작 시점 큐만 교체
+        const latestQueue = loadOfflineQueue();
+        const extraAdded = latestQueue.slice(q.length);
+        const merged = [...remaining, ...extraAdded];
+        saveOfflineQueue(merged);
+        if (latestData) renderAll(latestData);
+        if (synced > 0 && merged.length === 0) {
+          showReply(`오프라인 대기 기록 ${synced}건을 시트에 반영했어요!`, false, false);
+          if (isConnected) {
+            setBadge(hasGeminiKey ? '시트 + Gemini AI 연결됨' : '시트 연결됨 (기본 파서)', false);
+          }
+        } else {
+          updateOfflineBadge();
+        }
+      } finally {
+        isFlushingQueue = false;
       }
     }
 
@@ -1033,12 +1054,11 @@
       const endTimeStr = getKstTimeStr(endDate);
       const startHour = Number(startTimeStr.split(':')[0]);
       const detail = (startHour >= 19 || startHour < 7) ? '밤잠' : '낮잠';
-      const memo = `${startTimeStr}~${endTimeStr}`;
-
-      localStorage.removeItem(LS_SLEEP_START);
-      updateSleepTimerUi();
+      const memo = startTimeStr === endTimeStr ? `${durMins}분 수면` : `${startTimeStr}~${endTimeStr}`;
 
       if (!getGasUrl()) {
+        localStorage.removeItem(LS_SLEEP_START);
+        updateSleepTimerUi();
         demoLogs.unshift({
           id: 'DEMO-' + Date.now(),
           date: startDateStr,
@@ -1049,6 +1069,7 @@
           unit: '분',
           memo
         });
+        demoLogs.sort((a, b) => (`${b.date} ${b.time}`).localeCompare(`${a.date} ${a.time}`));
         persistDemoLogs();
         showReply(`${formatLocalReply('create', `${detail} ${durMins}분`)} (미리보기)`);
         renderAll(buildDemoState());
@@ -1060,14 +1081,22 @@
       setBusy(true);
       try {
         const res = await callApi({ action: 'createRecord', record, source: 'UI버튼' });
-        showReply(res.reply, !res.ok);
-        if (res.ok) renderAll(res);
+        if (res && res.ok) {
+          localStorage.removeItem(LS_SLEEP_START);
+          updateSleepTimerUi();
+          showReply(res.reply, false);
+          renderAll(res);
+        } else {
+          showReply((res && res.reply) || '수면 기록 저장에 실패했습니다. 타이머는 유지됩니다.', true);
+        }
       } catch (err) {
         if (!navigator.onLine || err instanceof TypeError) {
+          localStorage.removeItem(LS_SLEEP_START);
+          updateSleepTimerUi();
           enqueueOfflineRecord(record, 'UI버튼');
           showReply(`오프라인 상태라 ${detail} ${durMins}분 기록을 임시 저장했어요. 연결되면 자동 전송됩니다.`, false, false);
         } else {
-          showReply('수면 기록 저장 실패: ' + err.message, true);
+          showReply('수면 기록 저장 실패 (타이머 유지됨): ' + err.message, true);
         }
       } finally {
         setBusy(false);
@@ -1076,6 +1105,7 @@
 
     function updateLastFeedElapsed() {
       const el = document.getElementById('kpiLastFeedElapsed');
+      const lastEl = document.getElementById('kpiLastFeed');
       if (!el) return;
       const logs = appState.recentLogs || [];
       const latestFeed = logs.find(x => x.category === '수유' && x.date && normalizeToInputTime(x.time));
@@ -1096,6 +1126,12 @@
         el.textContent = '';
         el.classList.remove('alert');
         return;
+      }
+      const todayKst = getKstDateStr();
+      if (lastEl && (lastEl.textContent === '-' || !lastEl.textContent)) {
+        const yestKst = shiftIsoDate(todayKst, -1);
+        const dayPrefix = latestFeed.date === yestKst ? '어제 ' : (latestFeed.date !== todayKst ? `${latestFeed.date.slice(5)} ` : '');
+        lastEl.textContent = `${dayPrefix}${normTime}`;
       }
       const h = Math.floor(diffMins / 60);
       const m = diffMins % 60;
@@ -1352,7 +1388,8 @@
         const data = await callApi({ action: 'bootstrap' });
         if (data && data.ok) {
           isConnected = true;
-          setBadge(data.hasKey ? '시트 + Gemini AI 연결됨' : '시트 연결됨 (기본 파서)', false);
+          hasGeminiKey = Boolean(data.hasKey);
+          setBadge(hasGeminiKey ? '시트 + Gemini AI 연결됨' : '시트 연결됨 (기본 파서)', false);
           renderAll(data);
           await flushOfflineQueue();
         } else {
@@ -1382,7 +1419,12 @@
       document.getElementById('viewHistory').classList.toggle('active', !isHome);
       if (!isHome) {
         renderWeeklyChart();
-        renderHistoryList();
+        if (historySubTab === 'pattern') {
+          updateDateNavBar();
+          renderWeeklyPattern();
+        } else {
+          renderHistoryList();
+        }
       }
     }
 
@@ -1440,9 +1482,11 @@
       if (rangeMatch) {
         const s = parseTimeToMins(rangeMatch[1]);
         let e = parseTimeToMins(rangeMatch[2]);
-        if (s !== null && e !== null) {
-          if (e <= s) e += 1440;
-          return { startMins: s, durMins: e - s };
+        // 동일 시각(예: 14:05~14:05)은 24시간(1440분)으로 오계산하지 않고 아래 수치(분)로 폴백
+        if (s !== null && e !== null && e !== s) {
+          if (e < s) e += 1440;
+          const durMins = Math.max(1, Math.min(720, e - s));
+          return { startMins: s, durMins };
         }
       }
       const startMins = parseTimeToMins(item.time);
@@ -1454,7 +1498,7 @@
         if (unit.includes('시') || unit === 'h' || unit === 'hr') durMins = Math.round(rawVal * 60);
         else durMins = Math.round(rawVal);
       }
-      durMins = Math.max(15, Math.min(720, durMins));
+      durMins = Math.max(1, Math.min(720, durMins));
       return { startMins, durMins };
     }
 
@@ -2090,6 +2134,7 @@
 
     function clearConversation() {
       conversationHistory = [];
+      lastClarifyingQuickReplies = [];
       conversationStartedByVoice = false;
       if (conversationTimer) {
         clearTimeout(conversationTimer);
@@ -2114,11 +2159,12 @@
       const opts = options || {};
       const box = document.getElementById('aiReply');
       const clarifying = Boolean(opts.clarifying && !isError);
+      const showChips = clarifying || Boolean(opts.keepChips && conversationHistory.length > 0);
       const icon = isError ? '⚠️ ' : (clarifying ? '💬 ' : '🤖 ');
       let html = `<div class="ai-reply-text">${icon}${escapeHtml(msg)}</div>`;
-      if (clarifying) {
-        const chips = Array.isArray(opts.quickReplies) ? opts.quickReplies : [];
-        const chipHtml = chips
+      if (showChips) {
+        const chips = Array.isArray(opts.quickReplies) ? opts.quickReplies : lastClarifyingQuickReplies;
+        const chipHtml = (chips || [])
           .filter(c => c !== '취소')
           .map(c => `<button type="button" class="reply-chip" data-reply-chip="${escapeHtml(c)}">${escapeHtml(c)}</button>`)
           .join('');
@@ -2142,32 +2188,34 @@
     }
 
     function handleAiResponse(text, res, source, input) {
+      const safeRes = res || { ok: false, reply: '서버 응답이 비어 있습니다.' };
       const isClarifying = Boolean(
-        res && res.ok && (
-          String(res.status || '').toUpperCase() === 'NEED_CLARIFICATION' ||
-          res.needsClarification === true
+        safeRes.ok && (
+          String(safeRes.status || '').toUpperCase() === 'NEED_CLARIFICATION' ||
+          safeRes.needsClarification === true
         )
       );
 
       if (isClarifying) {
         conversationHistory.push({ role: 'user', text });
-        conversationHistory.push({ role: 'model', text: res.reply || '' });
+        conversationHistory.push({ role: 'model', text: safeRes.reply || '' });
         if (conversationHistory.length > 8) {
           conversationHistory = conversationHistory.slice(-8);
         }
+        lastClarifyingQuickReplies = Array.isArray(safeRes.quickReplies) ? safeRes.quickReplies : [];
         if (source === 'AI음성') conversationStartedByVoice = true;
         scheduleConversationTimeout();
         if (input) input.placeholder = '답변을 말하거나 입력해 주세요 (취소하려면 "취소")';
 
         const shouldAutoListen = conversationStartedByVoice && isAutoListenEnabled();
-        showReply(res.reply, false, true, {
+        showReply(safeRes.reply, false, true, {
           clarifying: true,
-          quickReplies: res.quickReplies || [],
+          quickReplies: lastClarifyingQuickReplies,
           onSpeakEnd: shouldAutoListen
             ? () => {
-                if (conversationHistory.length > 0 && !isBusy && !isListening) {
+                if (conversationHistory.length > 0 && !isBusy && !isListening && !isStartingVoice) {
                   setTimeout(() => {
-                    if (conversationHistory.length > 0 && !isBusy && !isListening) {
+                    if (conversationHistory.length > 0 && !isBusy && !isListening && !isStartingVoice) {
                       startVoiceRecognition(true);
                     }
                   }, 250);
@@ -2178,12 +2226,19 @@
         return;
       }
 
-      clearConversation();
-      showReply(res.reply, !res.ok);
-      if (res.ok) {
-        renderAll(res);
-      } else if (input && !input.value) {
-        input.value = text;
+      if (safeRes.ok) {
+        clearConversation();
+        showReply(safeRes.reply, false);
+        renderAll(safeRes);
+      } else {
+        // 오류 시 멀티턴 대화 문맥은 유지해 사용자가 바로 재시도할 수 있게 함
+        showReply(safeRes.reply || '요청 처리에 실패했습니다.', true, false, {
+          keepChips: conversationHistory.length > 0,
+          quickReplies: lastClarifyingQuickReplies
+        });
+        if (input && !input.value) {
+          input.value = text;
+        }
       }
     }
 
@@ -2224,7 +2279,10 @@
         handleAiResponse(text, res, src, input);
       } catch (err) {
         if (!input.value) input.value = text;
-        showReply('전송 중 오류가 발생했습니다: ' + err.message, true);
+        showReply('전송 중 오류가 발생했습니다: ' + err.message, true, false, {
+          keepChips: conversationHistory.length > 0,
+          quickReplies: lastClarifyingQuickReplies
+        });
       } finally {
         setBusy(false);
       }
@@ -2333,7 +2391,16 @@
       document.getElementById('editId').value = item.id;
       document.getElementById('editDate').value = initDate;
       document.getElementById('editTime').value = initTime;
-      document.getElementById('editCategory').value = initCat;
+      const catSel = document.getElementById('editCategory');
+      catSel.querySelectorAll('option[data-custom="1"]').forEach(o => o.remove());
+      if (initCat && !Array.from(catSel.options).some(o => o.value === initCat)) {
+        const opt = document.createElement('option');
+        opt.value = initCat;
+        opt.textContent = initCat;
+        opt.dataset.custom = '1';
+        catSel.appendChild(opt);
+      }
+      catSel.value = initCat;
       document.getElementById('editDetail').value = item.detail || '';
       document.getElementById('editValue').value = hasVal(item.value) ? item.value : '';
       document.getElementById('editUnit').value = initUnit;
@@ -2511,11 +2578,14 @@
     }
 
     function startVoiceRecognition(isAuto) {
-      if (isBusy || isListening) return;
+      if (isBusy || isListening || isStartingVoice) return;
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SR) {
         if (!isAuto) {
-          showReply('이 브라우저는 음성 인식을 지원하지 않습니다. 안드로이드는 크롬, 아이폰은 사파리에서 열어주세요.', true);
+          showReply('이 브라우저는 음성 인식을 지원하지 않습니다. 안드로이드는 크롬, 아이폰은 사파리에서 열어주세요.', true, false, {
+            keepChips: conversationHistory.length > 0,
+            quickReplies: lastClarifyingQuickReplies
+          });
         }
         return;
       }
@@ -2526,6 +2596,7 @@
         try { window.speechSynthesis.cancel(); } catch (_) {}
       }
 
+      isStartingVoice = true;
       recognition = new SR();
       recognition.lang = 'ko-KR';
       recognition.interimResults = true;
@@ -2534,6 +2605,7 @@
       let finalTranscript = '';
 
       recognition.onstart = () => {
+        isStartingVoice = false;
         isListening = true;
         btn.classList.add('listening');
         live.textContent = conversationHistory.length > 0
@@ -2553,6 +2625,7 @@
       };
 
       recognition.onerror = (e) => {
+        isStartingVoice = false;
         isListening = false;
         btn.classList.remove('listening');
         live.classList.remove('show');
@@ -2565,10 +2638,14 @@
           'no-speech': '음성이 들리지 않았습니다. 마이크를 다시 눌러 말씀해 주세요.',
           'network': '네트워크 오류로 음성 인식에 실패했습니다.'
         };
-        showReply(msgMap[e.error] || `음성 인식 오류 (${e.error})`, true);
+        showReply(msgMap[e.error] || `음성 인식 오류 (${e.error})`, true, false, {
+          keepChips: conversationHistory.length > 0,
+          quickReplies: lastClarifyingQuickReplies
+        });
       };
 
       recognition.onend = () => {
+        isStartingVoice = false;
         isListening = false;
         btn.classList.remove('listening');
         live.classList.remove('show');
@@ -2580,8 +2657,12 @@
       try {
         recognition.start();
       } catch (err) {
+        isStartingVoice = false;
         if (!isAuto) {
-          showReply('마이크 시작 오류: ' + err.message, true);
+          showReply('마이크 시작 오류: ' + err.message, true, false, {
+            keepChips: conversationHistory.length > 0,
+            quickReplies: lastClarifyingQuickReplies
+          });
         }
       }
     }
