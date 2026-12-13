@@ -38,6 +38,7 @@ function doPost(e) {
     }
 
     const action = String(req.action || '');
+    const tone = normalizeTone_(req.tone);
     if (action === 'bootstrap') {
       return jsonOut_({ ok: true, ...getAppBootstrap() });
     }
@@ -48,15 +49,17 @@ function doPost(e) {
       });
     }
     if (action === 'processNaturalLanguage') {
-      return jsonOut_(withScriptLock_(() => processNaturalLanguage(req.utterance, req.source || 'AI음성')));
+      return jsonOut_(withScriptLock_(() => processNaturalLanguage(req.utterance, req.source || 'AI음성', req.history || [], tone)));
     }
     if (action === 'createRecord') {
       return jsonOut_(withScriptLock_(() => {
         const created = createRecord(req.record || {}, req.source || 'UI버튼');
+        const valText = created.value !== '' ? created.value + created.unit : '';
+        const label = `${created.detail || created.category}${valText ? ' ' + valText : ''}`.trim();
         return {
           ok: true,
           record: created,
-          reply: `${created.detail || created.category} ${created.value !== '' ? created.value + created.unit : ''} 기록했습니다.`,
+          reply: formatActionReply_(tone, 'create', label),
           ...buildDashboardPayload_(0, 0, 7, true)
         };
       }));
@@ -66,7 +69,7 @@ function doPost(e) {
         const res = updateRecord(req.id, req.updates || {});
         return {
           ...res,
-          reply: res.ok ? '기록을 수정했습니다.' : res.message,
+          reply: res.ok ? formatActionReply_(tone, 'update') : res.message,
           ...buildDashboardPayload_(0, 0, 7, true)
         };
       }));
@@ -76,7 +79,7 @@ function doPost(e) {
         const res = deleteRecord(req.id);
         return {
           ...res,
-          reply: res.ok ? '기록을 삭제했습니다. (삭제백업 시트에 보관됨)' : res.message,
+          reply: res.ok ? formatActionReply_(tone, 'delete') : res.message,
           ...buildDashboardPayload_(0, 0, 7, true)
         };
       }));
@@ -86,7 +89,7 @@ function doPost(e) {
         const res = updateMedicalRecord(req.rowNum, req.updates || {}, req.expected);
         return {
           ...res,
-          reply: res.ok ? '병원·접종·성장 기록을 수정했습니다.' : res.message,
+          reply: res.ok ? formatActionReply_(tone, 'updateMed') : res.message,
           ...buildDashboardPayload_(0, 0, 7, true)
         };
       }));
@@ -96,7 +99,7 @@ function doPost(e) {
         const res = deleteMedicalRecord(req.rowNum, req.expected);
         return {
           ...res,
-          reply: res.ok ? '병원·접종·성장 기록을 삭제했습니다. (삭제백업 시트에 보관됨)' : res.message,
+          reply: res.ok ? formatActionReply_(tone, 'deleteMed') : res.message,
           ...buildDashboardPayload_(0, 0, 7, true)
         };
       }));
@@ -721,29 +724,137 @@ function buildDashboardPayload_(recentLimit, medLimit, statDays, includeSummary)
 }
 
 /* ===========================
- * AI 에이전트: 자유 자연어 CRUD
+ * AI 에이전트: 말투 프리셋 & 멀티턴 자연어 CRUD
  * =========================== */
 
-function processNaturalLanguage(utterance, source) {
+function normalizeTone_(tone) {
+  const t = String(tone || '').trim();
+  if (t === 'polite' || t === 'casual' || t === 'minimal' || t === 'warm_short') return t;
+  return 'warm_short';
+}
+
+function getTonePromptGuide_(tone) {
+  const t = normalizeTone_(tone);
+  if (t === 'polite') {
+    return '정중하고 명확한 존댓말로 1문장으로 답하세요. 예: "분유 80ml 기록했습니다.", "분유를 몇 ml 먹였는지 알려주시겠어요?"';
+  }
+  if (t === 'casual') {
+    return '친근한 반말로 짧고 가볍게 1문장으로 답하세요. 예: "분유 80ml 적었어!", "분유 몇 ml 먹였어?"';
+  }
+  if (t === 'minimal') {
+    return '군더더기 없이 핵심 단어만으로 아주 짧게 답하세요. 예: "분유 80ml 완료", "분유 용량(ml)?"';
+  }
+  return '다정한 육아 메이트 말투로 짧고 따뜻하게 1문장(15~25자 내외)으로 답하세요. 예: "분유 80ml 남겼어요!", "분유 몇 ml 먹였나요?", "오늘도 고생 많아요!"';
+}
+
+function formatActionReply_(tone, kind, label) {
+  const t = normalizeTone_(tone);
+  const L = String(label || '').trim();
+  const map = {
+    warm_short: {
+      create: `${L} 남겼어요!`,
+      update: '수정 완료했어요!',
+      delete: '기록 삭제했어요! (백업 보관됨)',
+      updateMed: '병원·성장 기록 수정했어요!',
+      deleteMed: '병원·성장 기록 삭제했어요! (백업 보관됨)',
+      cancel: '알겠어요, 취소했어요!',
+      memo: '메모 남겼어요!'
+    },
+    polite: {
+      create: `${L} 기록했습니다.`,
+      update: '기록을 수정했습니다.',
+      delete: '기록을 삭제했습니다. (삭제백업 시트에 보관됨)',
+      updateMed: '병원·접종·성장 기록을 수정했습니다.',
+      deleteMed: '병원·접종·성장 기록을 삭제했습니다. (삭제백업 시트에 보관됨)',
+      cancel: '요청을 취소했습니다.',
+      memo: '메모로 기록했습니다.'
+    },
+    casual: {
+      create: `${L} 적었어!`,
+      update: '수정해 뒀어!',
+      delete: '삭제했어! (백업 보관)',
+      updateMed: '병원·성장 기록 고쳤어!',
+      deleteMed: '병원·성장 기록 지웠어! (백업 보관)',
+      cancel: '응, 취소했어!',
+      memo: '메모 적어뒀어!'
+    },
+    minimal: {
+      create: `${L} 완료`,
+      update: '수정 완료',
+      delete: '삭제 완료',
+      updateMed: '병원 기록 수정 완료',
+      deleteMed: '병원 기록 삭제 완료',
+      cancel: '취소됨',
+      memo: '메모 완료'
+    }
+  };
+  return (map[t] && map[t][kind]) || `${L} 처리했어요!`;
+}
+
+function sanitizeHistory_(history) {
+  if (!Array.isArray(history)) return [];
+  const out = [];
+  history.slice(-8).forEach(item => {
+    if (!item || typeof item !== 'object') return;
+    const text = String(item.text || '').trim().slice(0, 300);
+    if (!text) return;
+    out.push({
+      role: item.role === 'model' ? 'model' : 'user',
+      text
+    });
+  });
+  return out;
+}
+
+function sanitizeQuickReplies_(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .map(x => String(x || '').trim())
+    .filter(Boolean)
+    .slice(0, 5);
+}
+
+function processNaturalLanguage(utterance, source, history, tone) {
   const text = String(utterance || '').trim();
   if (!text) return { ok: false, reply: '입력 내용이 비어 있습니다.' };
+
+  const safeTone = normalizeTone_(tone);
+  const safeHistory = sanitizeHistory_(history);
+  const allowClarification = String(source || '') !== '하이구글(Tasks)';
 
   const config = getConfig_();
   const allLogsBefore = readAllSortedLogs_();
   const recentLogs = allLogsBefore.slice(0, 20);
   const summary = computeTodaySummaryFromLogs_(allLogsBefore.slice(0, 200));
+  const dailyStats = computeDailyStatsFromLogs_(allLogsBefore, 7);
   const apiKey = PropertiesService.getUserProperties().getProperty('GEMINI_API_KEY');
 
   let plan;
   if (apiKey) {
     try {
-      plan = callGeminiAgent_(apiKey.trim(), config, text, recentLogs, summary);
+      plan = callGeminiAgent_(apiKey.trim(), config, text, recentLogs, summary, dailyStats, safeHistory, safeTone, allowClarification);
     } catch (err) {
-      plan = fallbackKoreanParser_(text, recentLogs, summary);
-      plan.reply = `(AI 일시 지연 → 기본 파서로 처리) ${plan.reply}`;
+      plan = fallbackKoreanParser_(text, recentLogs, summary, safeHistory, safeTone, allowClarification);
+      plan.reply = `(AI 일시 지연 → 기본 처리) ${plan.reply}`;
     }
   } else {
-    plan = fallbackKoreanParser_(text, recentLogs, summary);
+    plan = fallbackKoreanParser_(text, recentLogs, summary, safeHistory, safeTone, allowClarification);
+  }
+
+  const isClarifying = allowClarification && (
+    String(plan.status || '').toUpperCase() === 'NEED_CLARIFICATION' ||
+    plan.needsClarification === true
+  );
+
+  if (isClarifying) {
+    return {
+      ok: true,
+      status: 'NEED_CLARIFICATION',
+      needsClarification: true,
+      reply: plan.reply || '조금만 더 알려주실래요?',
+      quickReplies: sanitizeQuickReplies_(plan.quickReplies),
+      actions: []
+    };
   }
 
   const results = [];
@@ -774,22 +885,41 @@ function processNaturalLanguage(utterance, source) {
 
   return {
     ok: true,
-    reply: plan.reply || '요청하신 작업을 처리했습니다.',
+    status: 'DONE',
+    needsClarification: false,
+    reply: plan.reply || '요청하신 작업을 처리했어요!',
+    quickReplies: [],
     actions: results,
     ...buildDashboardPayload_(0, 0, 7, true)
   };
 }
 
-function callGeminiAgent_(apiKey, config, userText, recentLogs, summary) {
+function callGeminiAgent_(apiKey, config, userText, recentLogs, summary, dailyStats, history, tone, allowClarification) {
   const modelName = (config.model || 'gemini-3.5-flash-lite').replace(/^models\//, '');
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
   const nowStr = `${nowDate_()} ${nowTime_()} (한국시간)`;
+  const safeStats = Array.isArray(dailyStats) ? dailyStats : [];
+  const safeHistory = sanitizeHistory_(history);
+  const canAsk = allowClarification !== false;
+
+  const clarificationRule = canAsk
+    ? `7. 불확실한 입력·확인 사이클(중요):
+   - 핵심 정보가 빠져 있어 추측하면 틀릴 수 있는 경우(예: "분유 먹였어"처럼 용량 누락, "모유 먹였어"처럼 용량/시간 누락, "아까 잤어"처럼 수면 시간 누락, 수정 대상/값이 모호한 경우)에는 바로 기록하지 말고 status:"NEED_CLARIFICATION", actions:[]로 되물으세요.
+   - 기록 삭제("방금 거 지워줘" 등)는 아직 직전 대화에서 사용자 확인을 받지 않았다면 먼저 어떤 기록을 지울지 짧게 확인 질문을 하세요(status:"NEED_CLARIFICATION", actions:[]). 사용자가 이전 질문에 "응/네/맞아/지워" 등으로 확정 답을 준 경우에는 즉시 status:"DONE"과 DELETE를 반환하세요.
+   - 이전 대화(history)가 있을 때는 앞 문맥과 현재 답변을 합쳐 하나의 완전한 기록으로 확정하세요.
+   - 사용자가 "취소/됐어/그만/아니"라고 하면 actions:[]와 status:"DONE"으로 대화를 마무리하세요.
+   - status:"NEED_CLARIFICATION"일 때는 사용자가 원탭으로 답할 수 있게 quickReplies에 2~4개의 짧은 후보(예: ["20ml","80ml","100ml","취소"] 또는 ["네, 삭제","취소"])를 채우세요.`
+    : `7. 단일 턴 처리 모드이므로 되묻지 말고 status:"DONE"으로 최선의 기록을 완료하세요.`;
 
   const systemPrompt = `당신은 신생아 '${config.babyName}'의 육아 기록을 관리하는 AI CRUD 에이전트입니다.
 현재 시각: ${nowStr}
 오늘 요약: ${JSON.stringify(summary)}
+최근 7일 일별 요약(어제/이번주 질문 답변용): ${JSON.stringify(safeStats)}
 최근 기록 목록(수정/삭제 시 반드시 여기서 정확한 targetId 선택):
 ${JSON.stringify(recentLogs)}
+
+말투 지침: ${getTonePromptGuide_(tone)}
+TTS로 음성 재생되므로 reply는 이모지·특수기호를 최소화하고 듣기 자연스럽고 간결하게 작성하세요.
 
 사용자의 자유로운 한국어 발화를 분석해 아래 JSON 형식으로만 응답하세요.
 카테고리는 반드시 다음 중 하나를 사용: 수유, 기저귀, 수면, 체온, 목욕, 병원, 예방접종, 투약, 성장, 메모.
@@ -800,12 +930,15 @@ ${JSON.stringify(recentLogs)}
 3. 카테고리가 "병원", "예방접종", "성장"인 경우 medical 객체에 병원명/항목, 체중(kg), 신장(cm), 머리둘레(cm), 진단/접종내용, 처방약/메모, 다음예정일(YYYY-MM-DD)을 추출해 채우세요.
 4. "방금 적은 분유 80을 100으로 고쳐줘"처럼 수정 요청이면 operation:"UPDATE"와 최근 기록의 targetId, 그리고 실제로 변경할 필드만 담은 updates 객체를 반환(변경하지 않는 필드는 updates에 포함하지 마세요).
 5. "방금 기록 지워줘"처럼 명시적인 기록 삭제 요청일 때만 operation:"DELETE"와 targetId 반환.
-6. "오늘 얼마나 먹었어?" 같은 조회/질문이면 actions는 빈 배열([])로 두고 reply에 정확한 답변을 친절하게 작성.
-7. 반드시 유효한 JSON 객체만 출력하세요.
+6. "오늘 얼마나 먹었어?", "어제 총 수유량 알려줘" 같은 조회/질문이면 actions는 빈 배열([])로 두고 status:"DONE", reply에 정확한 답변을 작성.
+${clarificationRule}
+8. 반드시 유효한 JSON 객체만 출력하세요.
 
 출력 JSON 스키마:
 {
-  "reply": "사용자에게 들려줄 짧고 명확한 한국어 확인/답변 문장",
+  "status": "DONE | NEED_CLARIFICATION",
+  "reply": "사용자에게 들려줄 짧고 명확한 한국어 확인/질문/답변 문장",
+  "quickReplies": ["80ml", "100ml", "취소"],
   "actions": [
     {
       "operation": "CREATE | UPDATE | DELETE",
@@ -831,8 +964,14 @@ ${JSON.stringify(recentLogs)}
   ]
 }`;
 
+  const contents = safeHistory.map(h => ({
+    role: h.role === 'model' ? 'model' : 'user',
+    parts: [{ text: h.text }]
+  }));
+  contents.push({ role: 'user', parts: [{ text: userText }] });
+
   const payload = {
-    contents: [{ role: 'user', parts: [{ text: userText }] }],
+    contents,
     systemInstruction: { parts: [{ text: systemPrompt }] },
     generationConfig: {
       temperature: 0.1,
@@ -869,30 +1008,98 @@ ${JSON.stringify(recentLogs)}
   return JSON.parse(rawText);
 }
 
-function fallbackKoreanParser_(text, recentLogs, summary) {
+function fallbackKoreanParser_(text, recentLogs, summary, history, tone, allowClarification) {
   const t = text.replace(/\s+/g, ' ').trim();
+  const safeTone = normalizeTone_(tone);
+  const safeHistory = sanitizeHistory_(history);
+  const canAsk = allowClarification !== false;
+
+  // 멀티턴 후속 응답 처리
+  if (safeHistory.length > 0) {
+    if (/^(취소|그만|됐어|아니|안\s*할래|취소할게)/.test(t)) {
+      return {
+        status: 'DONE',
+        reply: formatActionReply_(safeTone, 'cancel'),
+        actions: []
+      };
+    }
+    const lastModel = [...safeHistory].reverse().find(h => h.role === 'model');
+    const lastUser = [...safeHistory].reverse().find(h => h.role === 'user');
+    const lastModelText = lastModel ? lastModel.text : '';
+    const lastUserText = lastUser ? lastUser.text : '';
+
+    if (/(몇\s*ml|얼마나\s*먹)/.test(lastModelText)) {
+      const m = t.match(/(\d+(?:\.\d+)?)/);
+      const combined = `${lastUserText} ${t}`;
+      const detail = combined.includes('모유') ? '모유' : (combined.includes('유축') ? '유축' : '분유');
+      if (m) {
+        const val = Number(m[1]);
+        return {
+          status: 'DONE',
+          reply: formatActionReply_(safeTone, 'create', `${detail} ${val}ml`),
+          actions: [{ operation: 'CREATE', category: '수유', detail, value: val, unit: 'ml', memo: '' }]
+        };
+      }
+      return {
+        status: 'NEED_CLARIFICATION',
+        reply: `${detail} 몇 ml 먹였는지 숫자로 알려주세요!`,
+        quickReplies: ['20ml', '80ml', '100ml', '취소'],
+        actions: []
+      };
+    }
+
+    if (/(삭제할까요|지울까요|지워도)/.test(lastModelText) && recentLogs.length > 0) {
+      if (/^(응|어|네|예|맞아|지워|삭제|그래|오케이|ok|네,\s*삭제)/i.test(t)) {
+        const target = recentLogs[0];
+        return {
+          status: 'DONE',
+          reply: formatActionReply_(safeTone, 'delete'),
+          actions: [{ operation: 'DELETE', targetId: target.id }]
+        };
+      }
+      return {
+        status: 'DONE',
+        reply: formatActionReply_(safeTone, 'cancel'),
+        actions: []
+      };
+    }
+  }
 
   if (/(얼마나|몇\s*번|몇\s*ml|요약|알려|언제)/.test(t)) {
     return {
-      reply: `오늘 연준이는 수유 ${summary.feedCount}회(총 ${summary.totalFormula}ml), 소변 ${summary.peeCount}회, 대변 ${summary.poopCount}회 기록되었고 최근 체온은 ${summary.lastTemp}입니다.`,
+      status: 'DONE',
+      reply: `오늘 수유 ${summary.feedCount}회(${summary.totalFormula}ml), 소변 ${summary.peeCount}회, 대변 ${summary.poopCount}회예요!`,
       actions: []
     };
   }
+
   const isExplicitDelete = /(기록|방금|최근).*(삭제|지워|취소)|^(삭제|지워)/.test(t) && !/예약\s*취소/.test(t);
   if (isExplicitDelete && recentLogs.length > 0) {
     const target = recentLogs[0];
+    const targetLabel = `${target.detail || target.category}${target.value !== '' ? ' ' + target.value + target.unit : ''}`.trim();
+    if (canAsk) {
+      return {
+        status: 'NEED_CLARIFICATION',
+        reply: `방금 ${targetLabel} 기록을 삭제할까요?`,
+        quickReplies: ['네, 삭제', '취소'],
+        actions: []
+      };
+    }
     return {
-      reply: `가장 최근 기록(${target.category} ${target.detail} ${target.value}${target.unit})을 삭제했습니다.`,
+      status: 'DONE',
+      reply: formatActionReply_(safeTone, 'delete'),
       actions: [{ operation: 'DELETE', targetId: target.id }]
     };
   }
+
   const isExplicitUpdate = /(수정|고쳐)/.test(t) || /(?:으로|로)\s*바꿔|기록.*바꿔|아니고\s*\d/.test(t);
   if (isExplicitUpdate && recentLogs.length > 0) {
     const target = recentLogs[0];
     const nums = t.match(/(\d+(?:\.\d+)?)/g);
     const newVal = nums ? Number(nums[nums.length - 1]) : target.value;
     return {
-      reply: `최근 ${target.detail || target.category} 기록의 수치를 ${newVal}${target.unit}로 수정했습니다.`,
+      status: 'DONE',
+      reply: formatActionReply_(safeTone, 'create', `${target.detail || target.category} ${newVal}${target.unit}로 수정`),
       actions: [{ operation: 'UPDATE', targetId: target.id, updates: { value: newVal } }]
     };
   }
@@ -902,36 +1109,73 @@ function fallbackKoreanParser_(text, recentLogs, summary) {
 
   if (/(분유|모유|유축|수유|먹었|먹임)/.test(t)) {
     const detail = t.includes('모유') ? '모유' : (t.includes('유축') ? '유축' : '분유');
+    if (!numMatch && canAsk) {
+      return {
+        status: 'NEED_CLARIFICATION',
+        reply: `${detail} 몇 ml 먹였나요?`,
+        quickReplies: ['20ml', '80ml', '100ml', '취소'],
+        actions: []
+      };
+    }
     return {
-      reply: `${detail} ${num}ml 기록했습니다.`,
+      status: 'DONE',
+      reply: formatActionReply_(safeTone, 'create', `${detail} ${num}ml`),
       actions: [{ operation: 'CREATE', category: '수유', detail, value: num, unit: 'ml', memo: '' }]
     };
   }
+
+  if (/(낮잠|밤잠|통잠|취침|수면)/.test(t)) {
+    const rangeM = t.match(/(\d{1,2}:\d{2})\s*[~\-～]\s*(\d{1,2}:\d{2})/);
+    const durM = t.match(/(\d+(?:\.\d+)?)\s*(시간|분)/);
+    if (rangeM || durM) {
+      let mins = 60;
+      if (durM) {
+        mins = durM[2] === '시간' ? Math.round(Number(durM[1]) * 60) : Math.round(Number(durM[1]));
+      } else if (rangeM) {
+        const [sh, sm] = rangeM[1].split(':').map(Number);
+        const [eh, em] = rangeM[2].split(':').map(Number);
+        let diff = (eh * 60 + em) - (sh * 60 + sm);
+        if (diff <= 0) diff += 1440;
+        mins = diff;
+      }
+      const detail = /(밤잠|통잠|취침)/.test(t) ? '밤잠' : '낮잠';
+      return {
+        status: 'DONE',
+        reply: formatActionReply_(safeTone, 'create', `${detail} ${mins}분`),
+        actions: [{ operation: 'CREATE', category: '수면', detail, value: mins, unit: '분', memo: rangeM ? `${rangeM[1]}~${rangeM[2]}` : t }]
+      };
+    }
+  }
+
   if (/(대변|응가|똥|소변|쉬|기저귀)/.test(t)) {
     const hasPoop = /(대변|응가|똥)/.test(t);
     const hasPee = /(소변|쉬)/.test(t);
     const detail = (hasPoop && hasPee) ? '혼합' : (hasPoop ? '대변' : '소변');
     return {
-      reply: `기저귀(${detail}) 기록했습니다.`,
+      status: 'DONE',
+      reply: formatActionReply_(safeTone, 'create', `기저귀 ${detail}`),
       actions: [{ operation: 'CREATE', category: '기저귀', detail, value: 1, unit: '회', memo: t }]
     };
   }
   if (/(체온|미열|고열|\d+(?:\.\d+)?\s*도|열\s*(?:나|있|재|체크|측정))/.test(t)) {
     return {
-      reply: `체온 ${num}℃ 기록했습니다.`,
+      status: 'DONE',
+      reply: formatActionReply_(safeTone, 'create', `체온 ${num}℃`),
       actions: [{ operation: 'CREATE', category: '체온', detail: '체온측정', value: num, unit: '℃', memo: '' }]
     };
   }
   if (/(목욕|샤워|씻)/.test(t)) {
     return {
-      reply: '목욕 기록을 저장했습니다.',
+      status: 'DONE',
+      reply: formatActionReply_(safeTone, 'create', '목욕'),
       actions: [{ operation: 'CREATE', category: '목욕', detail: '목욕', value: 1, unit: '회', memo: '' }]
     };
   }
   if (/(병원|소아과|접종|주사)/.test(t)) {
     const isVac = /(접종|주사)/.test(t);
     return {
-      reply: `${isVac ? '예방접종' : '병원 방문'} 기록을 일일기록과 병원_예방접종_성장 시트에 저장했습니다.`,
+      status: 'DONE',
+      reply: formatActionReply_(safeTone, 'create', isVac ? '예방접종' : '병원 방문'),
       actions: [{
         operation: 'CREATE',
         category: isVac ? '예방접종' : '병원',
@@ -944,7 +1188,8 @@ function fallbackKoreanParser_(text, recentLogs, summary) {
     };
   }
   return {
-    reply: '메모로 기록했습니다.',
+    status: 'DONE',
+    reply: formatActionReply_(safeTone, 'memo'),
     actions: [{ operation: 'CREATE', category: '메모', detail: '자유메모', value: '', unit: '', memo: t }]
   };
 }
@@ -964,7 +1209,7 @@ function syncGoogleTasksWithAI() {
 
   const tasksRes = Tasks.Tasks.list(targetList.id, { showCompleted: false, maxResults: 20 });
   const items = tasksRes.items || [];
-  const babyKeyword = new RegExp(`(${config.babyName}|분유|모유|기저귀|대변|소변|목욕|샤워|체온|병원|접종)`);
+  const babyKeyword = new RegExp(`(${config.babyName}|분유|모유|기저귀|대변|소변|목욕|샤워|체온|병원|접종|수면|낮잠|밤잠)`);
 
   items.forEach(task => {
     if (!task.title) return;

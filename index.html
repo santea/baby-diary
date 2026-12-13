@@ -18,6 +18,7 @@
     :root {
       --bg: #f6f8fb;
       --surface: #ffffff;
+      --surface-soft: #f8fafc;
       --primary: #2563eb;
       --primary-soft: #eff6ff;
       --danger: #ef4444;
@@ -25,6 +26,17 @@
       --muted: #64748b;
       --border: #e2e8f0;
       --radius: 16px;
+    }
+    body.dark {
+      --bg: #0b1120;
+      --surface: #131c31;
+      --surface-soft: #1b2742;
+      --primary: #3b82f6;
+      --primary-soft: #172554;
+      --danger: #f87171;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --border: #26334d;
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
@@ -38,37 +50,42 @@
       background: var(--bg);
       color: var(--text);
       padding-bottom: 118px;
+      transition: background-color 0.2s ease, color 0.2s ease;
     }
     .app { max-width: 540px; margin: 0 auto; padding: 16px; overflow-x: hidden; overflow-x: clip; }
     header {
       display: flex; justify-content: space-between; align-items: center;
-      margin-bottom: 12px; gap: 8px;
+      margin-bottom: 12px; gap: 6px;
     }
-    .title-wrap h1 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.3px; }
+    .title-wrap { min-width: 0; }
+    .title-wrap h1 { margin: 0; font-size: 19px; font-weight: 800; letter-spacing: -0.3px; }
     .subtitle {
-      font-size: 12px; color: var(--muted); margin-top: 3px;
-      display: flex; align-items: center; gap: 6px;
+      font-size: 11.5px; color: var(--muted); margin-top: 3px;
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
     }
-    .header-actions { display: flex; gap: 6px; align-items: center; }
+    .header-actions { display: flex; gap: 5px; align-items: center; flex-shrink: 0; }
     .badge {
       display: inline-block; padding: 2px 8px; border-radius: 999px;
       font-size: 11px; font-weight: 700; background: #dcfce7; color: #166534;
     }
     .badge.warn { background: #fef3c7; color: #92400e; }
+    body.dark .badge { background: #14532d; color: #bbf7d0; }
+    body.dark .badge.warn { background: #451a03; color: #fde68a; }
     .icon-btn {
       border: 1px solid var(--border); background: var(--surface);
-      border-radius: 12px; padding: 8px 11px; font-size: 13px;
+      border-radius: 12px; padding: 7px 9px; font-size: 12.5px;
       font-weight: 600; cursor: pointer; color: var(--text);
+      white-space: nowrap;
     }
     .install-btn {
       border: none; background: var(--primary); color: #fff;
-      border-radius: 12px; padding: 8px 11px; font-size: 12px;
+      border-radius: 12px; padding: 7px 10px; font-size: 12px;
       font-weight: 700; cursor: pointer; display: none;
     }
 
     .page-tabs {
       display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
-      background: #e2e8f0; padding: 4px; border-radius: 14px;
+      background: var(--border); padding: 4px; border-radius: 14px;
       margin-bottom: 14px;
     }
     .page-tab {
@@ -93,7 +110,15 @@
     }
     .kpi-label { font-size: 12px; color: var(--muted); font-weight: 600; }
     .kpi-val { font-size: 21px; font-weight: 800; margin-top: 4px; }
-    .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
+    .kpi-elapsed {
+      display: inline-block; font-weight: 700; color: var(--primary);
+      margin-left: 2px;
+    }
+    .kpi-elapsed.alert {
+      color: #d97706;
+    }
+    body.dark .kpi-elapsed.alert { color: #fbbf24; }
 
     .ai-reply {
       background: var(--primary-soft); border: 1px solid #bfdbfe;
@@ -101,21 +126,57 @@
       padding: 12px 14px; font-size: 14px; line-height: 1.45;
       margin-bottom: 14px; display: none;
     }
+    body.dark .ai-reply { border-color: #1e40af; color: #dbeafe; }
     .ai-reply.show { display: block; }
     .ai-reply.error { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+    body.dark .ai-reply.error { background: #450a0a; border-color: #991b1b; color: #fecaca; }
+    .ai-reply.clarifying {
+      background: #fffbeb; border-color: #fcd34d; color: #78350f;
+      box-shadow: 0 2px 10px rgba(245, 158, 11, 0.14);
+    }
+    body.dark .ai-reply.clarifying {
+      background: #2e2108; border-color: #b45309; color: #fef3c7;
+    }
+    .ai-reply-text { word-break: keep-all; }
+    .reply-chips {
+      display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px;
+    }
+    .reply-chip {
+      border: 1px solid #f59e0b; background: #fff; color: #92400e;
+      border-radius: 999px; padding: 6px 11px; font-size: 12.5px;
+      font-weight: 700; cursor: pointer;
+    }
+    .reply-chip:active { transform: scale(0.96); }
+    .reply-chip.voice-btn {
+      background: var(--primary); border-color: var(--primary); color: #fff;
+    }
+    .reply-chip.cancel-btn {
+      background: transparent; border-color: var(--border); color: var(--muted);
+    }
+    body.dark .reply-chip { background: #1e293b; color: #fde68a; border-color: #d97706; }
+    body.dark .reply-chip.voice-btn { background: var(--primary); color: #fff; border-color: var(--primary); }
+    body.dark .reply-chip.cancel-btn { background: transparent; color: var(--muted); border-color: var(--border); }
 
     .section-title {
       font-size: 13px; font-weight: 700; color: var(--muted);
       margin: 14px 0 8px;
     }
+    .quick-stack { display: flex; flex-direction: column; gap: 8px; }
     .quick-row { display: flex; flex-wrap: wrap; gap: 8px; }
     .pill {
-      border: 1px solid var(--border); background: var(--surface);
-      border-radius: 999px; padding: 8px 13px; font-size: 13px;
+      border: 1px solid var(--border); background: var(--surface); color: var(--text);
+      border-radius: 999px; padding: 8px 12px; font-size: 13px;
       font-weight: 600; cursor: pointer;
     }
     .pill:active { transform: scale(0.96); background: var(--primary-soft); }
     .pill.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .pill.sleeping {
+      background: #4f46e5; color: #fff; border-color: #4f46e5;
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.22);
+    }
+    .pill.cancel-sleep {
+      padding: 8px 10px; font-size: 12px; color: var(--muted);
+    }
 
     .filter-card {
       background: var(--surface); border: 1px solid var(--border);
@@ -283,14 +344,16 @@
       font-size: 11px; font-weight: 700; padding: 2px 7px;
       border-radius: 6px; background: #f1f5f9; color: #334155;
     }
+    body.dark .cat-tag { background: #1e293b; color: #cbd5e1; }
     .log-meta { font-size: 12px; color: var(--muted); margin-top: 3px; word-break: break-word; }
     .log-actions { display: flex; gap: 6px; flex-shrink: 0; }
     .mini-btn {
-      border: 1px solid var(--border); background: #fff;
+      border: 1px solid var(--border); background: var(--surface);
       border-radius: 8px; padding: 5px 8px; font-size: 12px;
       cursor: pointer; color: var(--muted);
     }
     .mini-btn.del { color: var(--danger); border-color: #fecaca; }
+    body.dark .mini-btn.del { border-color: #7f1d1d; }
 
     .composer {
       position: fixed; left: 0; right: 0; bottom: 0;
@@ -298,6 +361,7 @@
       background: rgba(255,255,255,0.97); backdrop-filter: blur(8px);
       border-top: 1px solid var(--border); padding: 10px 12px 14px;
     }
+    body.dark .composer { background: rgba(19, 28, 49, 0.96); }
     .live-voice {
       max-width: 540px; margin: 0 auto 6px;
       font-size: 12px; color: var(--primary); font-weight: 600;
@@ -323,26 +387,37 @@
     .text-input {
       flex: 1; height: 44px; border: 1px solid var(--border);
       border-radius: 999px; padding: 0 14px; font-size: 14px; outline: none;
+      background: var(--surface); color: var(--text);
     }
     .text-input:focus { border-color: var(--primary); }
     .send-btn {
       height: 44px; padding: 0 16px; border-radius: 999px; border: none;
-      background: var(--text); color: #fff; font-size: 14px; font-weight: 700;
+      background: var(--text); color: var(--surface); font-size: 14px; font-weight: 700;
       cursor: pointer;
     }
+    body.dark .send-btn { background: var(--primary); color: #fff; }
     button:disabled { opacity: 0.5; cursor: not-allowed; pointer-events: none; }
 
     .modal-bg {
-      position: fixed; inset: 0; background: rgba(15,23,42,0.45);
+      position: fixed; inset: 0; background: rgba(15,23,42,0.55);
       display: none; align-items: center; justify-content: center;
       padding: 16px; z-index: 50;
     }
     .modal-bg.open { display: flex; }
     .modal {
       width: 100%; max-width: 430px; max-height: 90vh; overflow-y: auto;
-      background: #fff; border-radius: 18px; padding: 18px;
+      background: var(--surface); color: var(--text); border-radius: 18px; padding: 18px;
+      border: 1px solid var(--border);
     }
     .modal h3 { margin: 0 0 12px; font-size: 17px; }
+    .modal-divider {
+      border: none; border-top: 1px solid var(--border);
+      margin: 12px 0;
+    }
+    .modal-subhead {
+      font-size: 12.5px; font-weight: 800; color: var(--text);
+      margin: 0 0 8px;
+    }
     .field { margin-bottom: 10px; }
     .field label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
     .field input[type="text"],
@@ -353,13 +428,40 @@
     .field input[type="number"],
     .field select {
       width: 100%; max-width: 100%; min-width: 0; padding: 9px 10px;
-      border: 1px solid var(--border); border-radius: 10px; font-size: 14px; background: #fff;
+      border: 1px solid var(--border); border-radius: 10px; font-size: 14px;
+      background: var(--surface); color: var(--text);
     }
+    .range-row {
+      display: flex; align-items: center; gap: 8px;
+    }
+    .range-row input[type="range"] { flex: 1; accent-color: var(--primary); }
+    .range-val { font-size: 12px; font-weight: 700; color: var(--text); min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
     .field-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
     .field-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
     .field-grid .field, .field-grid-2 .field { min-width: 0; }
     .hint { font-size: 11px; color: var(--muted); margin-top: 3px; line-height: 1.4; }
     .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
+    /* Dark mode adjustments for filters, charts, date nav, and weekly pattern */
+    body.dark .filter-row input,
+    body.dark .filter-row select { background: var(--surface-soft); color: var(--text); border-color: var(--border); }
+    body.dark .bar-track { background: var(--surface-soft); }
+    body.dark .date-nav-bar { background: #172554; border-color: #1e40af; }
+    body.dark .date-nav-current { color: #dbeafe; }
+    body.dark .date-nav-hint { color: #93c5fd; }
+    body.dark .date-nav-btn { background: var(--surface); border-color: #1e40af; color: #93c5fd; }
+    body.dark .wp-top-card { background: linear-gradient(135deg, #172554 0%, #1e1b4b 100%); border-color: #26334d; }
+    body.dark .wp-week-nav, body.dark .wp-seg { background: rgba(15,23,42,0.75); border-color: #334155; }
+    body.dark .wp-week-btn { color: #93c5fd; }
+    body.dark .wp-week-lbl { color: #f1f5f9; }
+    body.dark .wp-kpi { background: rgba(19,28,49,0.92); border-color: #26334d; }
+    body.dark .wp-kpi-sub { color: #a5b4fc; }
+    body.dark .wp-day-hdr.today { background: #172554; box-shadow: inset 0 0 0 1px #3b82f6; }
+    body.dark .wp-day-col { background: #0f172a; border-color: #26334d; }
+    body.dark .wp-grid-line { border-top-color: #1e293b; }
+    body.dark .wp-night-band { background: rgba(129,140,248,0.09); }
+    body.dark .wp-detail-card.active { background: #172554; border-color: #3b82f6; color: #f1f5f9; }
+    body.dark .wp-sleep-blk.selected, body.dark .wp-feed-pill.selected { box-shadow: 0 0 0 2px #f8fafc, 0 2px 6px rgba(0,0,0,0.45); }
   </style>
 </head>
 <body>
@@ -374,6 +476,7 @@
       </div>
       <div class="header-actions">
         <button id="installBtn" class="install-btn" onclick="installPwa()">📲 앱 설치</button>
+        <button id="themeToggleBtn" class="icon-btn" onclick="toggleTheme()" title="야간 다크모드 전환">🌙</button>
         <button id="appRefreshBtn" class="icon-btn" onclick="forceAppRefresh()" title="앱 최신 버전 새로고침">🔄</button>
         <button class="icon-btn" onclick="openSettings()">⚙️ 설정</button>
       </div>
@@ -391,7 +494,7 @@
         <div class="kpi-card">
           <div class="kpi-label">오늘 총 수유량</div>
           <div class="kpi-val"><span id="kpiFormula">0</span> ml</div>
-          <div class="kpi-sub">수유 <span id="kpiFeedCount">0</span>회 · 최근 <span id="kpiLastFeed">-</span></div>
+          <div class="kpi-sub">수유 <span id="kpiFeedCount">0</span>회 · 최근 <span id="kpiLastFeed">-</span> <span id="kpiLastFeedElapsed" class="kpi-elapsed"></span></div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">오늘 기저귀</div>
@@ -401,14 +504,16 @@
       </div>
 
       <div class="section-title">원터치 빠른 기록</div>
-      <div class="quick-row">
-        <button class="pill" onclick="quickLog('수유','분유',60,'ml')">🍼 분유 60</button>
-        <button class="pill" onclick="quickLog('수유','분유',80,'ml')">🍼 분유 80</button>
-        <button class="pill" onclick="quickLog('수유','분유',100,'ml')">🍼 분유 100</button>
-        <button class="pill" onclick="quickLog('기저귀','소변',1,'회')">💧 소변</button>
-        <button class="pill" onclick="quickLog('기저귀','대변',1,'회')">💩 대변</button>
-        <button class="pill" onclick="quickLog('목욕','목욕',1,'회')">🛁 목욕</button>
-        <button class="pill" onclick="promptTemp()">🌡️ 체온</button>
+      <div class="quick-stack">
+        <div id="quickFormulaRow" class="quick-row"></div>
+        <div id="quickBreastRow" class="quick-row"></div>
+        <div class="quick-row">
+          <button id="sleepTimerBtn" class="pill" onclick="toggleSleepTimer()">🌙 잠듦 시작</button>
+          <button id="sleepCancelBtn" class="pill cancel-sleep" style="display:none;" onclick="cancelSleepTimer()" title="수면 타이머 취소">✕</button>
+          <button class="pill" onclick="quickLog('기저귀','소변',1,'회')">💧 소변</button>
+          <button class="pill" onclick="quickLog('기저귀','대변',1,'회')">💩 대변</button>
+          <button class="pill" onclick="quickLog('목욕','목욕',1,'회')">🛁 목욕</button>
+        </div>
       </div>
 
       <div class="section-title">오늘 / 최근 기록</div>
@@ -522,7 +627,7 @@
     <div class="composer-inner">
       <button id="micBtn" class="mic-btn" onclick="toggleVoice()" title="음성으로 말하기">🎤</button>
       <input id="promptInput" class="text-input" type="text"
-             placeholder='예: "분유 80 지금 먹었어" / "방금 100으로 수정"'
+             placeholder='예: "분유 먹었어" / "모유 80 지금" / "방금 100으로 수정"'
              onkeydown="if(event.key==='Enter') submitPrompt()" />
       <button id="sendBtn" class="send-btn" onclick="submitPrompt()">전송</button>
     </div>
@@ -530,7 +635,7 @@
 
   <div id="settingsModal" class="modal-bg">
     <div class="modal">
-      <h3>시트 & AI 에이전트 연결 설정</h3>
+      <h3>시트 & AI 에이전트 설정</h3>
       <div class="field">
         <label>Apps Script 웹앱 URL (필수)</label>
         <input id="gasUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
@@ -545,9 +650,63 @@
         <label>가족 PIN 번호 (선택 — 보안용)</label>
         <input id="pinInput" type="password" placeholder="예: 1234 (비워두면 PIN 없이 사용)" />
       </div>
+
+      <hr class="modal-divider" />
+      <div class="modal-subhead">🎙️ 음성 · 말투 설정</div>
+      <div class="field">
+        <label for="toneSelect">AI 말투</label>
+        <select id="toneSelect">
+          <option value="warm_short">다정한 육아 메이트 (초간결 · 기본)</option>
+          <option value="polite">정중한 비서</option>
+          <option value="casual">친근한 반말</option>
+          <option value="minimal">초간결 단답</option>
+        </select>
+      </div>
       <div class="field">
         <label><input id="ttsToggle" type="checkbox" checked /> AI 응답을 음성으로 읽어주기</label>
       </div>
+      <div class="field">
+        <label><input id="autoListenToggle" type="checkbox" checked /> AI가 되물을 때 자동으로 이어듣기 (음성 대화)</label>
+      </div>
+      <div class="field">
+        <label for="ttsVoiceSelect">TTS 목소리 (기기 내장 한국어)</label>
+        <select id="ttsVoiceSelect">
+          <option value="">기기 기본 한국어 음성</option>
+        </select>
+      </div>
+      <div class="field-grid-2">
+        <div class="field">
+          <label for="ttsRate">말하기 속도</label>
+          <div class="range-row">
+            <input id="ttsRate" type="range" min="0.7" max="1.4" step="0.05" value="1.05" oninput="updateTtsRangeLabels()" />
+            <span id="ttsRateVal" class="range-val">1.05</span>
+          </div>
+        </div>
+        <div class="field">
+          <label for="ttsPitch">목소리 톤</label>
+          <div class="range-row">
+            <input id="ttsPitch" type="range" min="0.7" max="1.4" step="0.05" value="1.05" oninput="updateTtsRangeLabels()" />
+            <span id="ttsPitchVal" class="range-val">1.05</span>
+          </div>
+        </div>
+      </div>
+      <div class="field">
+        <button id="ttsPreviewBtn" class="icon-btn" type="button" onclick="previewTts()">🔊 현재 말투·목소리 미리듣기</button>
+      </div>
+
+      <hr class="modal-divider" />
+      <div class="modal-subhead">🍼 원터치 수유량 프리셋 (ml)</div>
+      <div class="field-grid-2">
+        <div class="field">
+          <label for="presetFormulaInput">분유 버튼 (쉼표 구분)</label>
+          <input id="presetFormulaInput" type="text" placeholder="20, 80, 100" />
+        </div>
+        <div class="field">
+          <label for="presetBreastInput">모유 버튼 (쉼표 구분)</label>
+          <input id="presetBreastInput" type="text" placeholder="20, 80, 100" />
+        </div>
+      </div>
+
       <div class="modal-actions">
         <button class="icon-btn" onclick="closeSettings()">닫기</button>
         <button id="settingsSaveBtn" class="send-btn" onclick="saveSettings()">저장 및 연결</button>
@@ -564,8 +723,28 @@
         <div class="field"><label for="editDate">날짜</label><input id="editDate" type="date" /></div>
         <div class="field"><label for="editTime">시간</label><input id="editTime" type="time" /></div>
       </div>
-      <div class="field"><label for="editDetail">세부항목</label><input id="editDetail" type="text" /></div>
-      <div class="field"><label for="editValue">수치</label><input id="editValue" type="number" step="0.1" /></div>
+      <div class="field-grid-2">
+        <div class="field">
+          <label for="editCategory">카테고리</label>
+          <select id="editCategory">
+            <option value="수유">수유</option>
+            <option value="기저귀">기저귀</option>
+            <option value="수면">수면</option>
+            <option value="체온">체온</option>
+            <option value="목욕">목욕</option>
+            <option value="병원">병원</option>
+            <option value="예방접종">예방접종</option>
+            <option value="투약">투약</option>
+            <option value="성장">성장</option>
+            <option value="메모">메모</option>
+          </select>
+        </div>
+        <div class="field"><label for="editDetail">세부항목</label><input id="editDetail" type="text" /></div>
+      </div>
+      <div class="field-grid-2">
+        <div class="field"><label for="editValue">수치</label><input id="editValue" type="number" step="0.1" /></div>
+        <div class="field"><label for="editUnit">단위</label><input id="editUnit" type="text" placeholder="ml, 분, 회, ℃" /></div>
+      </div>
       <div class="field"><label for="editMemo">메모</label><input id="editMemo" type="text" /></div>
       <div class="modal-actions">
         <button class="icon-btn" onclick="closeEdit()">취소</button>
@@ -609,6 +788,18 @@
     const LS_PIN = 'yeonjun_family_pin';
     const LS_TTS = 'yeonjun_tts';
     const LS_DEMO_LOGS = 'yeonjun_demo_logs';
+    const LS_THEME = 'yeonjun_theme';
+    const LS_TONE = 'yeonjun_tone';
+    const LS_TTS_VOICE = 'yeonjun_tts_voice';
+    const LS_TTS_RATE = 'yeonjun_tts_rate';
+    const LS_TTS_PITCH = 'yeonjun_tts_pitch';
+    const LS_AUTO_LISTEN = 'yeonjun_auto_listen';
+    const LS_SLEEP_START = 'yeonjun_sleep_start';
+    const LS_PRESET_FORMULA = 'yeonjun_preset_formula';
+    const LS_PRESET_BREAST = 'yeonjun_preset_breast';
+    const LS_OFFLINE_QUEUE = 'yeonjun_offline_queue';
+
+    const DEFAULT_FEED_PRESETS = [20, 80, 100];
 
     let appState = { recentLogs: [], medicalLogs: [], dailyStats: [], summary: {} };
     let demoLogs = loadDemoLogs();
@@ -618,6 +809,10 @@
     let deferredPrompt = null;
     let isBusy = false;
     let isConnected = false;
+    let lastKnownKstDate = '';
+    let conversationHistory = [];
+    let conversationTimer = null;
+    let conversationStartedByVoice = false;
 
     function loadDemoLogs() {
       try {
@@ -633,6 +828,299 @@
       try {
         localStorage.setItem(LS_DEMO_LOGS, JSON.stringify(demoLogs));
       } catch (_) {}
+    }
+
+    function getTone() {
+      const t = (localStorage.getItem(LS_TONE) || 'warm_short').trim();
+      return ['warm_short', 'polite', 'casual', 'minimal'].includes(t) ? t : 'warm_short';
+    }
+
+    function isAutoListenEnabled() {
+      return localStorage.getItem(LS_AUTO_LISTEN) !== 'false';
+    }
+
+    function formatLocalReply(kind, label) {
+      const t = getTone();
+      const L = String(label || '').trim();
+      const map = {
+        warm_short: {
+          create: `${L} 남겼어요!`,
+          update: '수정 완료했어요!',
+          delete: '기록 삭제했어요!',
+          cancel: '알겠어요, 취소했어요!',
+          memo: '메모 남겼어요!'
+        },
+        polite: {
+          create: `${L} 기록했습니다.`,
+          update: '기록을 수정했습니다.',
+          delete: '기록을 삭제했습니다.',
+          cancel: '요청을 취소했습니다.',
+          memo: '메모로 기록했습니다.'
+        },
+        casual: {
+          create: `${L} 적었어!`,
+          update: '수정해 뒀어!',
+          delete: '삭제했어!',
+          cancel: '응, 취소했어!',
+          memo: '메모 적어뒀어!'
+        },
+        minimal: {
+          create: `${L} 완료`,
+          update: '수정 완료',
+          delete: '삭제 완료',
+          cancel: '취소됨',
+          memo: '메모 완료'
+        }
+      };
+      return (map[t] && map[t][kind]) || `${L} 완료!`;
+    }
+
+    function applyTheme(mode) {
+      const isDark = mode === 'dark';
+      document.body.classList.toggle('dark', isDark);
+      const btn = document.getElementById('themeToggleBtn');
+      if (btn) {
+        btn.textContent = isDark ? '☀️' : '🌙';
+        btn.title = isDark ? '밝은 모드로 전환' : '야간 다크모드 전환';
+      }
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', isDark ? '#0b1120' : '#2563eb');
+    }
+
+    function toggleTheme() {
+      const next = document.body.classList.contains('dark') ? 'light' : 'dark';
+      localStorage.setItem(LS_THEME, next);
+      applyTheme(next);
+    }
+
+    function parseFeedPresets(raw) {
+      const nums = String(raw || '')
+        .split(/[,\s/]+/)
+        .map(x => Number(x.trim()))
+        .filter(n => !isNaN(n) && n > 0 && n <= 1000)
+        .slice(0, 5);
+      return nums.length ? nums : [...DEFAULT_FEED_PRESETS];
+    }
+
+    function getFeedPresets(key) {
+      return parseFeedPresets(localStorage.getItem(key) || DEFAULT_FEED_PRESETS.join(','));
+    }
+
+    function renderQuickFeedButtons() {
+      const formulaPresets = getFeedPresets(LS_PRESET_FORMULA);
+      const breastPresets = getFeedPresets(LS_PRESET_BREAST);
+      const fRow = document.getElementById('quickFormulaRow');
+      const bRow = document.getElementById('quickBreastRow');
+      if (fRow) {
+        fRow.innerHTML = formulaPresets.map(ml =>
+          `<button class="pill" type="button" data-quick-cat="수유" data-quick-detail="분유" data-quick-val="${ml}" data-quick-unit="ml">🍼 분유 ${ml}</button>`
+        ).join('');
+      }
+      if (bRow) {
+        bRow.innerHTML = breastPresets.map(ml =>
+          `<button class="pill" type="button" data-quick-cat="수유" data-quick-detail="모유" data-quick-val="${ml}" data-quick-unit="ml">🤱 모유 ${ml}</button>`
+        ).join('');
+      }
+      if (isBusy) setBusy(true);
+    }
+
+    function loadOfflineQueue() {
+      try {
+        const raw = localStorage.getItem(LS_OFFLINE_QUEUE);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function saveOfflineQueue(q) {
+      try {
+        localStorage.setItem(LS_OFFLINE_QUEUE, JSON.stringify(q));
+      } catch (_) {}
+    }
+
+    function enqueueOfflineRecord(record, source) {
+      const q = loadOfflineQueue();
+      q.push({ record, source: source || 'UI버튼', queuedAt: Date.now() });
+      saveOfflineQueue(q);
+      updateOfflineBadge();
+    }
+
+    function updateOfflineBadge() {
+      const q = loadOfflineQueue();
+      if (q.length > 0 && getGasUrl()) {
+        setBadge(`오프라인 대기 ${q.length}건`, true);
+      }
+    }
+
+    async function flushOfflineQueue() {
+      if (!getGasUrl() || !navigator.onLine) return;
+      const q = loadOfflineQueue();
+      if (!q.length) return;
+      const remaining = [];
+      let latestData = null;
+      let synced = 0;
+      for (const item of q) {
+        try {
+          const res = await callApi({ action: 'createRecord', record: item.record, source: item.source });
+          if (res && res.ok) {
+            synced++;
+            latestData = res;
+          } else {
+            remaining.push(item);
+          }
+        } catch (_) {
+          remaining.push(item);
+        }
+      }
+      saveOfflineQueue(remaining);
+      if (latestData) renderAll(latestData);
+      if (synced > 0 && remaining.length === 0) {
+        showReply(`오프라인 대기 기록 ${synced}건을 시트에 반영했어요!`, false, false);
+        setBadge('시트 + Gemini AI 연결됨', false);
+      } else {
+        updateOfflineBadge();
+      }
+    }
+
+    function getSleepStartTs() {
+      const raw = localStorage.getItem(LS_SLEEP_START);
+      const n = raw ? Number(raw) : NaN;
+      return (!isNaN(n) && n > 0) ? n : null;
+    }
+
+    function updateSleepTimerUi() {
+      const btn = document.getElementById('sleepTimerBtn');
+      const cancelBtn = document.getElementById('sleepCancelBtn');
+      if (!btn || !cancelBtn) return;
+      const startTs = getSleepStartTs();
+      if (!startTs) {
+        btn.classList.remove('sleeping');
+        btn.textContent = '🌙 잠듦 시작';
+        cancelBtn.style.display = 'none';
+        return;
+      }
+      const mins = Math.max(0, Math.floor((Date.now() - startTs) / 60000));
+      const lbl = mins >= 60 ? `${Math.floor(mins / 60)}시간 ${mins % 60}분째` : `${mins}분째`;
+      btn.classList.add('sleeping');
+      btn.textContent = `☀️ 기상 (${lbl})`;
+      cancelBtn.style.display = 'inline-block';
+    }
+
+    function cancelSleepTimer() {
+      if (!getSleepStartTs()) return;
+      localStorage.removeItem(LS_SLEEP_START);
+      updateSleepTimerUi();
+      showReply(formatLocalReply('cancel'), false, false);
+    }
+
+    async function toggleSleepTimer() {
+      if (isBusy) return;
+      const startTs = getSleepStartTs();
+      if (!startTs) {
+        const nowTs = Date.now();
+        localStorage.setItem(LS_SLEEP_START, String(nowTs));
+        updateSleepTimerUi();
+        showReply(`수면 시작(${getKstTimeStr(new Date(nowTs))})! 깨면 기상 버튼을 눌러주세요.`, false, true);
+        return;
+      }
+      const startDate = new Date(startTs);
+      const endDate = new Date();
+      const durMins = Math.max(1, Math.round((endDate.getTime() - startTs) / 60000));
+      const startDateStr = getKstDateStr(startDate);
+      const startTimeStr = getKstTimeStr(startDate);
+      const endTimeStr = getKstTimeStr(endDate);
+      const startHour = Number(startTimeStr.split(':')[0]);
+      const detail = (startHour >= 19 || startHour < 7) ? '밤잠' : '낮잠';
+      const memo = `${startTimeStr}~${endTimeStr}`;
+
+      localStorage.removeItem(LS_SLEEP_START);
+      updateSleepTimerUi();
+
+      if (!getGasUrl()) {
+        demoLogs.unshift({
+          id: 'DEMO-' + Date.now(),
+          date: startDateStr,
+          time: startTimeStr,
+          category: '수면',
+          detail,
+          value: durMins,
+          unit: '분',
+          memo
+        });
+        persistDemoLogs();
+        showReply(`${formatLocalReply('create', `${detail} ${durMins}분`)} (미리보기)`);
+        renderAll(buildDemoState());
+        return;
+      }
+
+      const record = { date: startDateStr, time: startTimeStr, category: '수면', detail, value: durMins, unit: '분', memo };
+      showReply(`${detail} 기록 중...`, false, false);
+      setBusy(true);
+      try {
+        const res = await callApi({ action: 'createRecord', record, source: 'UI버튼' });
+        showReply(res.reply, !res.ok);
+        if (res.ok) renderAll(res);
+      } catch (err) {
+        if (!navigator.onLine || err instanceof TypeError) {
+          enqueueOfflineRecord(record, 'UI버튼');
+          showReply(`오프라인 상태라 ${detail} ${durMins}분 기록을 임시 저장했어요. 연결되면 자동 전송됩니다.`, false, false);
+        } else {
+          showReply('수면 기록 저장 실패: ' + err.message, true);
+        }
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    function updateLastFeedElapsed() {
+      const el = document.getElementById('kpiLastFeedElapsed');
+      if (!el) return;
+      const logs = appState.recentLogs || [];
+      const latestFeed = logs.find(x => x.category === '수유' && x.date && normalizeToInputTime(x.time));
+      if (!latestFeed) {
+        el.textContent = '';
+        el.classList.remove('alert');
+        return;
+      }
+      const normTime = normalizeToInputTime(latestFeed.time);
+      const feedDt = new Date(`${latestFeed.date}T${normTime}:00+09:00`);
+      if (isNaN(feedDt.getTime())) {
+        el.textContent = '';
+        el.classList.remove('alert');
+        return;
+      }
+      const diffMins = Math.floor((Date.now() - feedDt.getTime()) / 60000);
+      if (diffMins < 0 || diffMins > 48 * 60) {
+        el.textContent = '';
+        el.classList.remove('alert');
+        return;
+      }
+      const h = Math.floor(diffMins / 60);
+      const m = diffMins % 60;
+      const label = h > 0 ? `(${h}시간 ${m}분 전)` : `(${m}분 전)`;
+      el.textContent = label;
+      el.classList.toggle('alert', diffMins >= 180);
+    }
+
+    function checkDateRollover() {
+      const nowKst = getKstDateStr();
+      if (!lastKnownKstDate) {
+        lastKnownKstDate = nowKst;
+        return;
+      }
+      if (nowKst !== lastKnownKstDate) {
+        const oldDate = lastKnownKstDate;
+        lastKnownKstDate = nowKst;
+        document.getElementById('todayLabel').textContent = nowKst;
+        const filterDateEl = document.getElementById('filterDate');
+        if (filterDateEl && filterDateEl.value === oldDate) {
+          filterDateEl.value = nowKst;
+        }
+        if (getGasUrl()) init();
+        else renderAll(buildDemoState());
+      }
     }
 
     function hasVal(v) {
@@ -659,6 +1147,7 @@
         '#sendBtn',
         '#micBtn',
         '.mini-btn',
+        '.reply-chip',
         '#editSaveBtn',
         '#medSaveBtn',
         '#settingsSaveBtn'
@@ -689,11 +1178,32 @@
       });
 
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible' && swRegistration) {
-          swRegistration.update().catch(() => {});
+        if (document.visibilityState === 'visible') {
+          if (swRegistration) swRegistration.update().catch(() => {});
+          checkDateRollover();
+          updateLastFeedElapsed();
+          updateSleepTimerUi();
+        }
+      });
+    } else {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          checkDateRollover();
+          updateLastFeedElapsed();
+          updateSleepTimerUi();
         }
       });
     }
+
+    window.addEventListener('online', () => {
+      flushOfflineQueue();
+    });
+
+    setInterval(() => {
+      checkDateRollover();
+      updateLastFeedElapsed();
+      updateSleepTimerUi();
+    }, 60000);
 
     async function forceAppRefresh() {
       const btn = document.getElementById('appRefreshBtn');
@@ -730,7 +1240,7 @@
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ ...payload, pin }),
+        body: JSON.stringify({ ...payload, pin, tone: getTone() }),
         redirect: 'follow'
       });
       const text = await res.text();
@@ -765,8 +1275,36 @@
       }
     }
 
+    function handleQuickFeedClick(e) {
+      const btn = e.target.closest('button[data-quick-cat]');
+      if (!btn || isBusy) return;
+      quickLog(btn.dataset.quickCat, btn.dataset.quickDetail, Number(btn.dataset.quickVal), btn.dataset.quickUnit);
+    }
+
     document.getElementById('logList').addEventListener('click', handleListClick);
     document.getElementById('historyList').addEventListener('click', handleListClick);
+    document.getElementById('wpDetailCard').addEventListener('click', handleListClick);
+    document.getElementById('quickFormulaRow').addEventListener('click', handleQuickFeedClick);
+    document.getElementById('quickBreastRow').addEventListener('click', handleQuickFeedClick);
+
+    document.getElementById('aiReply').addEventListener('click', (e) => {
+      const chip = e.target.closest('button[data-reply-chip], button[data-reply-voice], button[data-reply-cancel]');
+      if (!chip || isBusy) return;
+      if (chip.dataset.replyCancel) {
+        clearConversation();
+        showReply(formatLocalReply('cancel'), false, false);
+      } else if (chip.dataset.replyVoice) {
+        startVoiceRecognition(false);
+      } else if (chip.dataset.replyChip) {
+        const val = chip.dataset.replyChip;
+        if (val === '취소') {
+          clearConversation();
+          showReply(formatLocalReply('cancel'), false, false);
+        } else {
+          submitPrompt(val, conversationStartedByVoice ? 'AI음성' : 'AI텍스트');
+        }
+      }
+    });
 
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && !isBusy) {
@@ -783,7 +1321,15 @@
         history.replaceState({}, '', location.pathname);
       }
 
+      const savedTheme = localStorage.getItem(LS_THEME);
+      applyTheme(savedTheme || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+
+      renderQuickFeedButtons();
+      updateSleepTimerUi();
+      populateTtsVoices();
+
       const todayKst = getKstDateStr();
+      lastKnownKstDate = todayKst;
       document.getElementById('todayLabel').textContent = todayKst;
       const filterDateEl = document.getElementById('filterDate');
       if (filterDateEl && !filterDateEl.dataset.initialized) {
@@ -791,6 +1337,8 @@
         filterDateEl.dataset.initialized = '1';
       }
       document.getElementById('ttsToggle').checked = localStorage.getItem(LS_TTS) !== 'false';
+      document.getElementById('autoListenToggle').checked = isAutoListenEnabled();
+      document.getElementById('toneSelect').value = getTone();
 
       const url = getGasUrl();
       if (!url) {
@@ -806,6 +1354,7 @@
           isConnected = true;
           setBadge(data.hasKey ? '시트 + Gemini AI 연결됨' : '시트 연결됨 (기본 파서)', false);
           renderAll(data);
+          await flushOfflineQueue();
         } else {
           isConnected = false;
           setBadge('연결 확인 필요', true);
@@ -814,6 +1363,7 @@
       } catch (err) {
         isConnected = false;
         setBadge('연결 오류', true);
+        updateOfflineBadge();
         showReply('구글 시트 API 연결에 실패했습니다. Apps Script 배포 권한이 "모든 사용자"인지 확인해 주세요.', true);
       }
     }
@@ -1058,7 +1608,7 @@
                 <div style="font-weight:800;color:var(--text);">${tag} · ${escapeHtml(s.item.date)} ${escapeHtml(s.item.time)} (${formatPatternDur(s.totalDur)})</div>
                 ${s.item.memo ? `<div>${escapeHtml(s.item.memo)}</div>` : ''}
               </div>
-              <button class="mini-btn" type="button" onclick='openEditById("${escapeHtml(s.item.id)}")'>수정</button>
+              <button class="mini-btn" type="button" data-action="edit-log" data-id="${escapeHtml(s.item.id)}">수정</button>
             `;
           } else {
             const f = d.feeds[idx];
@@ -1067,16 +1617,11 @@
                 <div style="font-weight:800;color:var(--text);">🍼 ${escapeHtml(f.item.detail || '수유')} · ${escapeHtml(f.item.date)} ${escapeHtml(f.item.time)} (${f.ml}ml)</div>
                 ${f.item.memo ? `<div>${escapeHtml(f.item.memo)}</div>` : ''}
               </div>
-              <button class="mini-btn" type="button" onclick='openEditById("${escapeHtml(f.item.id)}")'>수정</button>
+              <button class="mini-btn" type="button" data-action="edit-log" data-id="${escapeHtml(f.item.id)}">수정</button>
             `;
           }
         });
       });
-    }
-
-    function openEditById(id) {
-      const item = (appState.recentLogs || []).find(x => String(x.id) === String(id));
-      if (item) openEdit(item);
     }
 
     async function refreshHistory() {
@@ -1167,6 +1712,7 @@
       document.getElementById('kpiPee').textContent = s.peeCount || 0;
       document.getElementById('kpiPoop').textContent = s.poopCount || 0;
       document.getElementById('kpiTemp').textContent = s.lastTemp || '-';
+      updateLastFeedElapsed();
 
       const listEl = document.getElementById('logList');
       const homeLogs = getMergedDailyLogs().slice(0, 15);
@@ -1435,16 +1981,209 @@
       renderHistoryList();
     }
 
-    function showReply(msg, isError, speak) {
-      const box = document.getElementById('aiReply');
-      box.textContent = (isError ? '⚠️ ' : '🤖 ') + msg;
-      box.className = 'ai-reply show' + (isError ? ' error' : '');
-      const shouldSpeak = speak !== undefined ? speak : !isError;
-      if (shouldSpeak && !isError && document.getElementById('ttsToggle').checked && 'speechSynthesis' in window) {
+    function getTtsRate() {
+      const n = Number(localStorage.getItem(LS_TTS_RATE));
+      return (!isNaN(n) && n >= 0.7 && n <= 1.4) ? n : 1.05;
+    }
+
+    function getTtsPitch() {
+      const n = Number(localStorage.getItem(LS_TTS_PITCH));
+      return (!isNaN(n) && n >= 0.7 && n <= 1.4) ? n : 1.05;
+    }
+
+    function getTtsVoiceName() {
+      return (localStorage.getItem(LS_TTS_VOICE) || '').trim();
+    }
+
+    function updateTtsRangeLabels() {
+      const r = document.getElementById('ttsRate');
+      const p = document.getElementById('ttsPitch');
+      if (r) document.getElementById('ttsRateVal').textContent = Number(r.value).toFixed(2);
+      if (p) document.getElementById('ttsPitchVal').textContent = Number(p.value).toFixed(2);
+    }
+
+    function populateTtsVoices() {
+      const sel = document.getElementById('ttsVoiceSelect');
+      if (!sel || !('speechSynthesis' in window)) return;
+      const load = () => {
+        const voices = window.speechSynthesis.getVoices() || [];
+        const koVoices = voices.filter(v => String(v.lang || '').toLowerCase().startsWith('ko'));
+        const saved = getTtsVoiceName();
+        sel.innerHTML = '<option value="">기기 기본 한국어 음성</option>' + koVoices.map(v =>
+          `<option value="${escapeHtml(v.name)}">${escapeHtml(v.name)}${v.localService ? '' : ' (네트워크)'}</option>`
+        ).join('');
+        if (saved && koVoices.some(v => v.name === saved)) {
+          sel.value = saved;
+        }
+      };
+      load();
+      if (typeof window.speechSynthesis.onvoiceschanged !== 'undefined') {
+        window.speechSynthesis.onvoiceschanged = load;
+      }
+    }
+
+    function cleanTextForSpeech(text) {
+      return String(text || '')
+        .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function speakText(msg, onEnd, overrideOpts) {
+      const finish = () => {
+        if (typeof onEnd === 'function') {
+          const cb = onEnd;
+          onEnd = null;
+          cb();
+        }
+      };
+      const ttsEnabled = overrideOpts && overrideOpts.force
+        ? true
+        : (document.getElementById('ttsToggle').checked && 'speechSynthesis' in window);
+      const cleaned = cleanTextForSpeech(msg);
+      if (!ttsEnabled || !cleaned || !('speechSynthesis' in window)) {
+        finish();
+        return;
+      }
+      try {
         window.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(msg);
+        const u = new SpeechSynthesisUtterance(cleaned);
         u.lang = 'ko-KR';
+        u.rate = overrideOpts && overrideOpts.rate !== undefined ? overrideOpts.rate : getTtsRate();
+        u.pitch = overrideOpts && overrideOpts.pitch !== undefined ? overrideOpts.pitch : getTtsPitch();
+        const voiceName = overrideOpts && overrideOpts.voiceName !== undefined ? overrideOpts.voiceName : getTtsVoiceName();
+        if (voiceName) {
+          const v = (window.speechSynthesis.getVoices() || []).find(x => x.name === voiceName);
+          if (v) u.voice = v;
+        }
+        let settled = false;
+        const done = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(guard);
+          finish();
+        };
+        const guard = setTimeout(done, Math.min(12000, Math.max(2500, cleaned.length * 220)));
+        u.onend = done;
+        u.onerror = done;
         window.speechSynthesis.speak(u);
+      } catch (_) {
+        finish();
+      }
+    }
+
+    function previewTts() {
+      const tone = document.getElementById('toneSelect').value;
+      const samples = {
+        warm_short: '분유 80ml 남겼어요! 오늘도 고생 많아요.',
+        polite: '분유 80ml 기록했습니다. 필요한 사항이 있으면 말씀해 주세요.',
+        casual: '분유 80ml 적었어! 또 기록할 거 있으면 말해줘.',
+        minimal: '분유 80ml 완료.'
+      };
+      speakText(samples[tone] || samples.warm_short, null, {
+        force: true,
+        voiceName: document.getElementById('ttsVoiceSelect').value,
+        rate: Number(document.getElementById('ttsRate').value),
+        pitch: Number(document.getElementById('ttsPitch').value)
+      });
+    }
+
+    function clearConversation() {
+      conversationHistory = [];
+      conversationStartedByVoice = false;
+      if (conversationTimer) {
+        clearTimeout(conversationTimer);
+        conversationTimer = null;
+      }
+      const input = document.getElementById('promptInput');
+      if (input) input.placeholder = '예: "분유 먹었어" / "모유 80 지금" / "방금 100으로 수정"';
+    }
+
+    function scheduleConversationTimeout() {
+      if (conversationTimer) clearTimeout(conversationTimer);
+      conversationTimer = setTimeout(() => {
+        if (conversationHistory.length > 0) {
+          clearConversation();
+          const box = document.getElementById('aiReply');
+          if (box) box.classList.remove('clarifying');
+        }
+      }, 120000);
+    }
+
+    function showReply(msg, isError, speak, options) {
+      const opts = options || {};
+      const box = document.getElementById('aiReply');
+      const clarifying = Boolean(opts.clarifying && !isError);
+      const icon = isError ? '⚠️ ' : (clarifying ? '💬 ' : '🤖 ');
+      let html = `<div class="ai-reply-text">${icon}${escapeHtml(msg)}</div>`;
+      if (clarifying) {
+        const chips = Array.isArray(opts.quickReplies) ? opts.quickReplies : [];
+        const chipHtml = chips
+          .filter(c => c !== '취소')
+          .map(c => `<button type="button" class="reply-chip" data-reply-chip="${escapeHtml(c)}">${escapeHtml(c)}</button>`)
+          .join('');
+        html += `
+          <div class="reply-chips">
+            ${chipHtml}
+            <button type="button" class="reply-chip voice-btn" data-reply-voice="1">🎤 답하기</button>
+            <button type="button" class="reply-chip cancel-btn" data-reply-cancel="1">취소</button>
+          </div>
+        `;
+      }
+      box.innerHTML = html;
+      box.className = 'ai-reply show' + (isError ? ' error' : (clarifying ? ' clarifying' : ''));
+
+      const shouldSpeak = speak !== undefined ? speak : !isError;
+      if (shouldSpeak && !isError) {
+        speakText(msg, opts.onSpeakEnd);
+      } else if (typeof opts.onSpeakEnd === 'function') {
+        opts.onSpeakEnd();
+      }
+    }
+
+    function handleAiResponse(text, res, source, input) {
+      const isClarifying = Boolean(
+        res && res.ok && (
+          String(res.status || '').toUpperCase() === 'NEED_CLARIFICATION' ||
+          res.needsClarification === true
+        )
+      );
+
+      if (isClarifying) {
+        conversationHistory.push({ role: 'user', text });
+        conversationHistory.push({ role: 'model', text: res.reply || '' });
+        if (conversationHistory.length > 8) {
+          conversationHistory = conversationHistory.slice(-8);
+        }
+        if (source === 'AI음성') conversationStartedByVoice = true;
+        scheduleConversationTimeout();
+        if (input) input.placeholder = '답변을 말하거나 입력해 주세요 (취소하려면 "취소")';
+
+        const shouldAutoListen = conversationStartedByVoice && isAutoListenEnabled();
+        showReply(res.reply, false, true, {
+          clarifying: true,
+          quickReplies: res.quickReplies || [],
+          onSpeakEnd: shouldAutoListen
+            ? () => {
+                if (conversationHistory.length > 0 && !isBusy && !isListening) {
+                  setTimeout(() => {
+                    if (conversationHistory.length > 0 && !isBusy && !isListening) {
+                      startVoiceRecognition(true);
+                    }
+                  }, 250);
+                }
+              }
+            : null
+        });
+        return;
+      }
+
+      clearConversation();
+      showReply(res.reply, !res.ok);
+      if (res.ok) {
+        renderAll(res);
+      } else if (input && !input.value) {
+        input.value = text;
       }
     }
 
@@ -1454,24 +2193,35 @@
       const text = (forcedText !== undefined ? forcedText : input.value).trim();
       if (!text) return;
       input.value = '';
-      showReply('AI 에이전트가 처리 중입니다...', false, false);
+
+      if (conversationHistory.length > 0 && /^(취소|그만|됐어|취소해|취소할게)$/.test(text)) {
+        clearConversation();
+        showReply(formatLocalReply('cancel'));
+        return;
+      }
+
+      const src = source || 'AI텍스트';
+      if (conversationHistory.length === 0) {
+        conversationStartedByVoice = (src === 'AI음성');
+      }
+
+      showReply('잠시만요, 확인 중이에요...', false, false);
 
       if (!getGasUrl()) {
-        const res = runDemoNaturalLanguage(text);
-        showReply(res.reply);
-        renderAll(res);
+        const res = runDemoNaturalLanguage(text, conversationHistory);
+        handleAiResponse(text, res, src, input);
         return;
       }
 
       setBusy(true);
       try {
-        const res = await callApi({ action: 'processNaturalLanguage', utterance: text, source: source || 'AI텍스트' });
-        showReply(res.reply, !res.ok);
-        if (res.ok) {
-          renderAll(res);
-        } else if (!input.value) {
-          input.value = text;
-        }
+        const res = await callApi({
+          action: 'processNaturalLanguage',
+          utterance: text,
+          source: src,
+          history: conversationHistory
+        });
+        handleAiResponse(text, res, src, input);
       } catch (err) {
         if (!input.value) input.value = text;
         showReply('전송 중 오류가 발생했습니다: ' + err.message, true);
@@ -1482,6 +2232,7 @@
 
     async function quickLog(category, detail, value, unit) {
       if (isBusy) return;
+      clearConversation();
       if (!getGasUrl()) {
         const now = new Date();
         demoLogs.unshift({
@@ -1491,33 +2242,27 @@
           category, detail, value, unit, memo: ''
         });
         persistDemoLogs();
-        showReply(`${detail} ${value}${unit} 기록했습니다. (미리보기)`);
+        showReply(`${formatLocalReply('create', `${detail} ${value}${unit}`)} (미리보기)`);
         renderAll(buildDemoState());
         return;
       }
+      const record = { category, detail, value, unit, memo: '' };
       showReply(`${detail} 기록 중...`, false, false);
       setBusy(true);
       try {
-        const res = await callApi({ action: 'createRecord', record: { category, detail, value, unit, memo: '' }, source: 'UI버튼' });
+        const res = await callApi({ action: 'createRecord', record, source: 'UI버튼' });
         showReply(res.reply, !res.ok);
         if (res.ok) renderAll(res);
       } catch (err) {
-        showReply('기록 저장 실패: ' + err.message, true);
+        if (!navigator.onLine || err instanceof TypeError) {
+          enqueueOfflineRecord(record, 'UI버튼');
+          showReply(`오프라인 상태라 ${detail} ${value}${unit} 기록을 임시 저장했어요. 연결되면 자동 전송됩니다.`, false, false);
+        } else {
+          showReply('기록 저장 실패: ' + err.message, true);
+        }
       } finally {
         setBusy(false);
       }
-    }
-
-    function promptTemp() {
-      if (isBusy) return;
-      const val = prompt('연준이 체온을 입력해 주세요 (예: 36.8)', '36.8');
-      if (val === null) return;
-      const num = Number(val.trim());
-      if (!val.trim() || isNaN(num) || num < 30 || num > 45) {
-        showReply('체온은 30.0 ~ 45.0℃ 사이의 숫자로 입력해 주세요.', true);
-        return;
-      }
-      quickLog('체온', '체온측정', num, '℃');
     }
 
     async function removeLog(id) {
@@ -1530,7 +2275,7 @@
       if (!getGasUrl()) {
         demoLogs = demoLogs.filter(x => String(x.id) !== String(id));
         persistDemoLogs();
-        showReply('기록을 삭제했습니다.');
+        showReply(formatLocalReply('delete'));
         renderAll(buildDemoState());
         return;
       }
@@ -1582,12 +2327,16 @@
     function openEdit(item) {
       const initDate = normalizeToInputDate(item.date);
       const initTime = normalizeToInputTime(item.time);
-      editingLogOriginal = { ...item, initDate, initTime };
+      const initCat = item.category || '메모';
+      const initUnit = item.unit || '';
+      editingLogOriginal = { ...item, initDate, initTime, initCat, initUnit };
       document.getElementById('editId').value = item.id;
       document.getElementById('editDate').value = initDate;
       document.getElementById('editTime').value = initTime;
+      document.getElementById('editCategory').value = initCat;
       document.getElementById('editDetail').value = item.detail || '';
       document.getElementById('editValue').value = hasVal(item.value) ? item.value : '';
+      document.getElementById('editUnit').value = initUnit;
       document.getElementById('editMemo').value = item.memo || '';
       document.getElementById('editModal').classList.add('open');
     }
@@ -1604,6 +2353,8 @@
         : null;
       const dateVal = document.getElementById('editDate').value.trim();
       const timeVal = document.getElementById('editTime').value.trim();
+      const catVal = document.getElementById('editCategory').value.trim();
+      const unitVal = document.getElementById('editUnit').value.trim();
 
       if ((orig && orig.initDate && !dateVal) || (orig && orig.initTime && !timeVal)) {
         showReply('날짜와 시간을 비워둘 수 없습니다.', true);
@@ -1621,6 +2372,12 @@
       if (timeVal && (!orig || timeVal !== orig.initTime)) {
         updates.time = timeVal;
       }
+      if (catVal && (!orig || catVal !== orig.initCat)) {
+        updates.category = catVal;
+      }
+      if (unitVal && (!orig || unitVal !== orig.initUnit)) {
+        updates.unit = unitVal;
+      }
 
       if (!getGasUrl()) {
         const target = demoLogs.find(x => String(x.id) === String(id));
@@ -1633,7 +2390,7 @@
         }
         persistDemoLogs();
         closeEdit();
-        showReply('기록을 수정했습니다.');
+        showReply(formatLocalReply('update'));
         renderAll(buildDemoState());
         return;
       }
@@ -1746,17 +2503,27 @@
 
     function toggleVoice() {
       if (isBusy) return;
+      if (isListening && recognition) {
+        recognition.stop();
+        return;
+      }
+      startVoiceRecognition(false);
+    }
+
+    function startVoiceRecognition(isAuto) {
+      if (isBusy || isListening) return;
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SR) {
-        showReply('이 브라우저는 음성 인식을 지원하지 않습니다. 안드로이드는 크롬, 아이폰은 사파리에서 열어주세요.', true);
+        if (!isAuto) {
+          showReply('이 브라우저는 음성 인식을 지원하지 않습니다. 안드로이드는 크롬, 아이폰은 사파리에서 열어주세요.', true);
+        }
         return;
       }
       const btn = document.getElementById('micBtn');
       const live = document.getElementById('liveVoice');
 
-      if (isListening && recognition) {
-        recognition.stop();
-        return;
+      if ('speechSynthesis' in window) {
+        try { window.speechSynthesis.cancel(); } catch (_) {}
       }
 
       recognition = new SR();
@@ -1769,7 +2536,9 @@
       recognition.onstart = () => {
         isListening = true;
         btn.classList.add('listening');
-        live.textContent = '🎙️ 듣고 있어요... 지금 말씀해 주세요';
+        live.textContent = conversationHistory.length > 0
+          ? '🎙️ 답변을 듣고 있어요... 말씀해 주세요'
+          : '🎙️ 듣고 있어요... 지금 말씀해 주세요';
         live.classList.add('show');
       };
 
@@ -1787,6 +2556,10 @@
         isListening = false;
         btn.classList.remove('listening');
         live.classList.remove('show');
+        // 자동 이어듣기가 브라우저(iOS 등)에서 차단되거나 무음이면 경고 대신 칩/답하기 버튼 유지
+        if (isAuto && (e.error === 'not-allowed' || e.error === 'no-speech' || e.error === 'aborted')) {
+          return;
+        }
         const msgMap = {
           'not-allowed': '마이크 권한이 거부되었습니다. 브라우저 주소창 자물쇠 아이콘에서 마이크를 허용해 주세요.',
           'no-speech': '음성이 들리지 않았습니다. 마이크를 다시 눌러 말씀해 주세요.',
@@ -1807,7 +2580,9 @@
       try {
         recognition.start();
       } catch (err) {
-        showReply('마이크 시작 오류: ' + err.message, true);
+        if (!isAuto) {
+          showReply('마이크 시작 오류: ' + err.message, true);
+        }
       }
     }
 
@@ -1815,6 +2590,15 @@
       document.getElementById('gasUrlInput').value = getGasUrl();
       document.getElementById('pinInput').value = getPin();
       document.getElementById('apiKeyInput').value = '';
+      document.getElementById('toneSelect').value = getTone();
+      document.getElementById('ttsToggle').checked = localStorage.getItem(LS_TTS) !== 'false';
+      document.getElementById('autoListenToggle').checked = isAutoListenEnabled();
+      document.getElementById('ttsRate').value = String(getTtsRate());
+      document.getElementById('ttsPitch').value = String(getTtsPitch());
+      updateTtsRangeLabels();
+      populateTtsVoices();
+      document.getElementById('presetFormulaInput').value = getFeedPresets(LS_PRESET_FORMULA).join(', ');
+      document.getElementById('presetBreastInput').value = getFeedPresets(LS_PRESET_BREAST).join(', ');
       document.getElementById('settingsModal').classList.add('open');
     }
     function closeSettings() { document.getElementById('settingsModal').classList.remove('open'); }
@@ -1827,14 +2611,29 @@
       const apiKey = document.getElementById('apiKeyInput').value.trim();
       const pin = document.getElementById('pinInput').value.trim();
       const tts = document.getElementById('ttsToggle').checked;
+      const autoListen = document.getElementById('autoListenToggle').checked;
+      const tone = document.getElementById('toneSelect').value;
+      const ttsVoice = document.getElementById('ttsVoiceSelect').value;
+      const ttsRate = document.getElementById('ttsRate').value;
+      const ttsPitch = document.getElementById('ttsPitch').value;
+      const formulaPresets = parseFeedPresets(document.getElementById('presetFormulaInput').value);
+      const breastPresets = parseFeedPresets(document.getElementById('presetBreastInput').value);
 
       localStorage.setItem(LS_URL, url);
       localStorage.setItem(LS_TTS, String(tts));
+      localStorage.setItem(LS_AUTO_LISTEN, String(autoListen));
+      localStorage.setItem(LS_TONE, tone);
+      localStorage.setItem(LS_TTS_VOICE, ttsVoice);
+      localStorage.setItem(LS_TTS_RATE, ttsRate);
+      localStorage.setItem(LS_TTS_PITCH, ttsPitch);
+      localStorage.setItem(LS_PRESET_FORMULA, formulaPresets.join(','));
+      localStorage.setItem(LS_PRESET_BREAST, breastPresets.join(','));
+      renderQuickFeedButtons();
 
       if (!url) {
         localStorage.setItem(LS_PIN, pin);
         closeSettings();
-        showReply('Apps Script URL이 비어 있어 미리보기 모드로 동작합니다.');
+        showReply('설정을 저장했어요! (미리보기 모드)');
         await init();
         return;
       }
@@ -1890,49 +2689,97 @@
       };
     }
 
-    function runDemoNaturalLanguage(text) {
+    function runDemoNaturalLanguage(text, history) {
       const st = buildDemoState();
+      const hist = Array.isArray(history) ? history : [];
+      const now = new Date();
+      const base = { id: 'DEMO-' + Date.now(), date: getKstDateStr(now), time: getKstTimeStr(now), memo: '' };
+
+      if (hist.length > 0) {
+        if (/^(취소|그만|됐어|아니)/.test(text)) {
+          return { ok: true, status: 'DONE', ...st, reply: formatLocalReply('cancel') };
+        }
+        const lastModel = [...hist].reverse().find(h => h.role === 'model');
+        const lastUser = [...hist].reverse().find(h => h.role === 'user');
+        if (lastModel && /(몇\s*ml|얼마나\s*먹)/.test(lastModel.text)) {
+          const m = text.match(/(\d+(?:\.\d+)?)/);
+          const detail = `${lastUser ? lastUser.text : ''} ${text}`.includes('모유') ? '모유' : '분유';
+          if (m) {
+            const val = Number(m[1]);
+            demoLogs.unshift({ ...base, category: '수유', detail, value: val, unit: 'ml' });
+            persistDemoLogs();
+            return { ok: true, status: 'DONE', ...buildDemoState(), reply: formatLocalReply('create', `${detail} ${val}ml`) };
+          }
+          return {
+            ok: true,
+            status: 'NEED_CLARIFICATION',
+            needsClarification: true,
+            reply: `${detail} 몇 ml 먹였는지 숫자로 알려주세요!`,
+            quickReplies: ['20ml', '80ml', '100ml', '취소']
+          };
+        }
+      }
+
       if (/(얼마나|몇|요약|알려)/.test(text)) {
-        return { ...st, reply: `오늘 연준이는 수유 ${st.summary.feedCount}회(총 ${st.summary.totalFormula}ml), 소변 ${st.summary.peeCount}회, 대변 ${st.summary.poopCount}회입니다.` };
+        return { ok: true, status: 'DONE', ...st, reply: `오늘 수유 ${st.summary.feedCount}회(${st.summary.totalFormula}ml), 소변 ${st.summary.peeCount}회, 대변 ${st.summary.poopCount}회예요!` };
       }
       if ((/(기록|방금|최근).*(삭제|지워|취소)|^(삭제|지워)/.test(text)) && demoLogs.length) {
-        const removed = demoLogs.shift();
+        demoLogs.shift();
         persistDemoLogs();
-        return { ...buildDemoState(), reply: `최근 기록(${removed.detail} ${removed.value}${removed.unit})을 삭제했습니다.` };
+        return { ok: true, status: 'DONE', ...buildDemoState(), reply: formatLocalReply('delete') };
       }
       if ((/(수정|고쳐)/.test(text) || /(?:으로|로)\s*바꿔|기록.*바꿔|아니고\s*\d/.test(text)) && demoLogs.length) {
         const nums = text.match(/(\d+(?:\.\d+)?)/g);
         if (nums) demoLogs[0].value = Number(nums[nums.length - 1]);
         persistDemoLogs();
-        return { ...buildDemoState(), reply: `최근 기록을 ${demoLogs[0].value}${demoLogs[0].unit}로 수정했습니다.` };
+        return { ok: true, status: 'DONE', ...buildDemoState(), reply: formatLocalReply('update') };
       }
-      const n = (text.match(/(\d+(?:\.\d+)?)/) || [null, 1])[1];
-      const now = new Date();
-      const base = { id: 'DEMO-' + Date.now(), date: getKstDateStr(now), time: getKstTimeStr(now), memo: '' };
+      const numMatch = text.match(/(\d+(?:\.\d+)?)/);
+      const n = numMatch ? Number(numMatch[1]) : 1;
       if (/(분유|모유|수유|먹)/.test(text)) {
-        demoLogs.unshift({ ...base, category: '수유', detail: text.includes('모유') ? '모유' : '분유', value: Number(n), unit: 'ml' });
+        const detail = text.includes('모유') ? '모유' : '분유';
+        if (!numMatch) {
+          return {
+            ok: true,
+            status: 'NEED_CLARIFICATION',
+            needsClarification: true,
+            reply: `${detail} 몇 ml 먹였나요?`,
+            quickReplies: ['20ml', '80ml', '100ml', '취소']
+          };
+        }
+        demoLogs.unshift({ ...base, category: '수유', detail, value: n, unit: 'ml' });
         persistDemoLogs();
-        return { ...buildDemoState(), reply: `분유 ${n}ml 기록했습니다.` };
+        return { ok: true, status: 'DONE', ...buildDemoState(), reply: formatLocalReply('create', `${detail} ${n}ml`) };
+      }
+      if (/(낮잠|밤잠|통잠|취침|수면)/.test(text)) {
+        const durM = text.match(/(\d+(?:\.\d+)?)\s*(시간|분)/);
+        if (durM) {
+          const mins = durM[2] === '시간' ? Math.round(Number(durM[1]) * 60) : Math.round(Number(durM[1]));
+          const detail = /(밤잠|통잠|취침)/.test(text) ? '밤잠' : '낮잠';
+          demoLogs.unshift({ ...base, category: '수면', detail, value: mins, unit: '분', memo: text });
+          persistDemoLogs();
+          return { ok: true, status: 'DONE', ...buildDemoState(), reply: formatLocalReply('create', `${detail} ${mins}분`) };
+        }
       }
       if (/(대변|응가|소변|쉬|기저귀)/.test(text)) {
         const d = /(대변|응가)/.test(text) ? '대변' : '소변';
         demoLogs.unshift({ ...base, category: '기저귀', detail: d, value: 1, unit: '회', memo: text });
         persistDemoLogs();
-        return { ...buildDemoState(), reply: `기저귀(${d}) 기록했습니다.` };
+        return { ok: true, status: 'DONE', ...buildDemoState(), reply: formatLocalReply('create', `기저귀 ${d}`) };
       }
       if (/(체온|미열|고열|\d+(?:\.\d+)?\s*도|열\s*(?:나|있|재|체크|측정))/.test(text)) {
-        demoLogs.unshift({ ...base, category: '체온', detail: '체온측정', value: Number(n), unit: '℃' });
+        demoLogs.unshift({ ...base, category: '체온', detail: '체온측정', value: n, unit: '℃' });
         persistDemoLogs();
-        return { ...buildDemoState(), reply: `체온 ${n}℃ 기록했습니다.` };
+        return { ok: true, status: 'DONE', ...buildDemoState(), reply: formatLocalReply('create', `체온 ${n}℃`) };
       }
       if (/(목욕|샤워)/.test(text)) {
         demoLogs.unshift({ ...base, category: '목욕', detail: '목욕', value: 1, unit: '회' });
         persistDemoLogs();
-        return { ...buildDemoState(), reply: `목욕 기록을 저장했습니다.` };
+        return { ok: true, status: 'DONE', ...buildDemoState(), reply: formatLocalReply('create', '목욕') };
       }
       demoLogs.unshift({ ...base, category: '메모', detail: '자유메모', value: '', unit: '', memo: text });
       persistDemoLogs();
-      return { ...buildDemoState(), reply: `메모로 기록했습니다.` };
+      return { ok: true, status: 'DONE', ...buildDemoState(), reply: formatLocalReply('memo') };
     }
 
     init();
