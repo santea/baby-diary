@@ -370,30 +370,37 @@
     .live-voice.show { display: block; }
     .composer-inner {
       max-width: 540px; margin: 0 auto;
-      display: flex; gap: 8px; align-items: center;
+      display: flex; gap: 6px; align-items: center;
     }
     .mic-btn {
-      width: 48px; height: 48px; border-radius: 50%; border: none;
-      background: var(--primary); color: #fff; font-size: 21px;
+      width: 44px; height: 44px; border-radius: 50%; border: none;
+      background: var(--primary); color: #fff; font-size: 20px;
       cursor: pointer; flex-shrink: 0;
       display: flex; align-items: center; justify-content: center;
     }
     .mic-btn.listening { background: var(--danger); animation: pulse 1.2s infinite; }
+    .photo-btn {
+      width: 44px; height: 44px; border-radius: 50%;
+      border: 1px solid var(--border); background: var(--surface-soft);
+      color: var(--text); font-size: 19px; cursor: pointer; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .photo-btn:active { transform: scale(0.95); background: var(--primary-soft); }
     @keyframes pulse {
       0% { box-shadow: 0 0 0 0 rgba(239,68,68,0.5); }
       70% { box-shadow: 0 0 0 12px rgba(239,68,68,0); }
       100% { box-shadow: 0 0 0 0 rgba(239,68,68,0); }
     }
     .text-input {
-      flex: 1; height: 44px; border: 1px solid var(--border);
-      border-radius: 999px; padding: 0 14px; font-size: 14px; outline: none;
+      flex: 1; min-width: 0; height: 44px; border: 1px solid var(--border);
+      border-radius: 999px; padding: 0 13px; font-size: 14px; outline: none;
       background: var(--surface); color: var(--text);
     }
     .text-input:focus { border-color: var(--primary); }
     .send-btn {
-      height: 44px; padding: 0 16px; border-radius: 999px; border: none;
+      height: 44px; padding: 0 15px; border-radius: 999px; border: none;
       background: var(--text); color: var(--surface); font-size: 14px; font-weight: 700;
-      cursor: pointer;
+      cursor: pointer; flex-shrink: 0;
     }
     body.dark .send-btn { background: var(--primary); color: #fff; }
     button:disabled { opacity: 0.5; cursor: not-allowed; pointer-events: none; }
@@ -441,6 +448,72 @@
     .field-grid .field, .field-grid-2 .field { min-width: 0; }
     .hint { font-size: 11px; color: var(--muted); margin-top: 3px; line-height: 1.4; }
     .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
+    /* Photo OCR Import Modal */
+    .photo-thumb-bar {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--surface-soft); border: 1px solid var(--border);
+      border-radius: 12px; padding: 8px 10px; margin-bottom: 10px;
+    }
+    .photo-thumb {
+      width: 48px; height: 48px; border-radius: 8px; object-fit: cover;
+      border: 1px solid var(--border); flex-shrink: 0; background: var(--bg);
+    }
+    .photo-thumb-meta { flex: 1; min-width: 0; font-size: 12px; color: var(--muted); }
+    .photo-thumb-name {
+      font-weight: 700; color: var(--text);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .photo-question-box {
+      background: var(--primary-soft); border: 1px solid #bfdbfe; color: #1e3a8a;
+      border-radius: 12px; padding: 10px 12px; font-size: 13.5px; font-weight: 700;
+      line-height: 1.45; margin-bottom: 10px;
+    }
+    .photo-question-box.error {
+      background: #fef2f2; border-color: #fecaca; color: #991b1b;
+    }
+    body.dark .photo-question-box { border-color: #1e40af; color: #dbeafe; }
+    body.dark .photo-question-box.error { background: #450a0a; border-color: #991b1b; color: #fecaca; }
+    .photo-date-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+      gap: 8px; margin-bottom: 12px;
+    }
+    .photo-date-card {
+      border: 1.5px solid var(--border); background: var(--surface-soft); color: var(--text);
+      border-radius: 12px; padding: 10px; text-align: left; cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .photo-date-card:active { transform: scale(0.98); }
+    .photo-date-card.active {
+      border-color: var(--primary); background: var(--primary-soft);
+      box-shadow: 0 0 0 1px var(--primary);
+    }
+    .photo-date-title { font-size: 14px; font-weight: 800; }
+    .photo-date-sub { font-size: 11.5px; color: var(--muted); margin-top: 3px; line-height: 1.3; }
+    .photo-date-card.active .photo-date-title { color: var(--primary); }
+    body.dark .photo-date-card.active .photo-date-title { color: #93c5fd; }
+    .photo-rec-toolbar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; margin-bottom: 6px; font-size: 12px; color: var(--muted); font-weight: 700;
+    }
+    .photo-rec-list {
+      max-height: 230px; overflow-y: auto; border: 1px solid var(--border);
+      border-radius: 12px; padding: 6px; display: flex; flex-direction: column; gap: 5px;
+      background: var(--bg);
+    }
+    .photo-rec-item {
+      display: flex; align-items: center; gap: 8px; padding: 7px 8px;
+      border-radius: 9px; background: var(--surface); border: 1px solid var(--border);
+      font-size: 12.5px; cursor: pointer;
+    }
+    .photo-rec-item.unchecked { opacity: 0.55; }
+    .photo-rec-time { font-weight: 800; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+    .photo-rec-body { flex: 1; min-width: 0; word-break: break-word; }
+    .dup-badge {
+      font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 999px;
+      background: #fef3c7; color: #92400e; flex-shrink: 0;
+    }
+    body.dark .dup-badge { background: #451a03; color: #fde68a; }
 
     /* Dark mode adjustments for filters, charts, date nav, and weekly pattern */
     body.dark .filter-row input,
@@ -513,6 +586,7 @@
           <button class="pill" onclick="quickLog('기저귀','소변',1,'회')">💧 소변</button>
           <button class="pill" onclick="quickLog('기저귀','대변',1,'회')">💩 대변</button>
           <button class="pill" onclick="quickLog('목욕','목욕',1,'회')">🛁 목욕</button>
+          <button id="quickPhotoBtn" class="pill" type="button" onclick="triggerPhotoUpload()">📷 사진 입력</button>
         </div>
       </div>
 
@@ -624,8 +698,10 @@
 
   <div class="composer">
     <div id="liveVoice" class="live-voice">🎙️ 듣고 있어요... 말씀해 주세요</div>
+    <input id="photoFileInput" type="file" accept="image/*" style="display:none;" onchange="handlePhotoFileChange(event)" />
     <div class="composer-inner">
       <button id="micBtn" class="mic-btn" onclick="toggleVoice()" title="음성으로 말하기">🎤</button>
+      <button id="photoBtn" class="photo-btn" type="button" onclick="triggerPhotoUpload()" title="수유일지 사진으로 입력">📷</button>
       <input id="promptInput" class="text-input" type="text"
              placeholder='예: "분유 먹었어" / "모유 80 지금" / "방금 100으로 수정"'
              onkeydown="if(event.key==='Enter') submitPrompt()" />
@@ -779,6 +855,47 @@
       <div class="modal-actions">
         <button class="icon-btn" onclick="closeEditMed()">취소</button>
         <button id="medSaveBtn" class="send-btn" onclick="saveEditMed()">수정 저장</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 수유일지·육아수첩 사진 AI 분석 및 날짜 선택 입력 모달 -->
+  <div id="photoModal" class="modal-bg">
+    <div class="modal">
+      <h3>📷 사진으로 기록 입력</h3>
+      <div class="photo-thumb-bar">
+        <img id="photoThumbImg" class="photo-thumb" alt="업로드 사진 미리보기" />
+        <div class="photo-thumb-meta">
+          <div id="photoThumbName" class="photo-thumb-name">선택된 사진</div>
+          <div id="photoThumbHint">AI가 날짜별 기록을 판독합니다</div>
+        </div>
+        <button id="photoReselectBtn" class="mini-btn" type="button" onclick="triggerPhotoUpload()">다른 사진</button>
+      </div>
+
+      <div id="photoQuestionBox" class="photo-question-box">
+        🤖 AI가 사진 속 날짜와 기록을 분석하고 있어요...
+      </div>
+
+      <div id="photoDateSection" style="display:none;">
+        <div class="modal-subhead">📅 어느 날짜의 데이터를 입력할까요?</div>
+        <div id="photoDateGrid" class="photo-date-grid"></div>
+      </div>
+
+      <div id="photoRecordsSection" style="display:none;">
+        <div class="field">
+          <label for="photoTargetDate">입력할 날짜 확인</label>
+          <input id="photoTargetDate" type="date" onchange="handlePhotoTargetDateChange()" />
+        </div>
+        <div class="photo-rec-toolbar">
+          <span id="photoSelectedCountLabel">0건 선택됨</span>
+          <button id="photoToggleAllBtn" class="mini-btn" type="button" onclick="togglePhotoSelectAll()">전체 선택/해제</button>
+        </div>
+        <div id="photoRecordList" class="photo-rec-list"></div>
+      </div>
+
+      <div class="modal-actions">
+        <button id="photoCancelBtn" class="icon-btn" type="button" onclick="closePhotoModal()">닫기</button>
+        <button id="photoImportBtn" class="send-btn" type="button" onclick="submitPhotoImport()" disabled>날짜를 선택해 주세요</button>
       </div>
     </div>
   </div>
@@ -1182,8 +1299,11 @@
         '#viewHome .pill',
         '#sendBtn',
         '#micBtn',
+        '#photoBtn',
         '.mini-btn',
         '.reply-chip',
+        '.photo-date-card',
+        '#photoCancelBtn',
         '#editSaveBtn',
         '#medSaveBtn',
         '#settingsSaveBtn'
@@ -1191,6 +1311,11 @@
       document.querySelectorAll(selectors.join(',')).forEach(el => {
         el.disabled = busy;
       });
+      const photoImpBtn = document.getElementById('photoImportBtn');
+      if (photoImpBtn) {
+        if (busy) photoImpBtn.disabled = true;
+        else if (typeof updatePhotoImportBtnState === 'function') updatePhotoImportBtnState();
+      }
     }
 
     let swRegistration = null;
@@ -1347,6 +1472,7 @@
         closeEdit();
         closeEditMed();
         closeSettings();
+        closePhotoModal();
       }
     });
 
@@ -2862,6 +2988,472 @@
       persistDemoLogs();
       return { ok: true, status: 'DONE', ...buildDemoState(), reply: formatLocalReply('memo') };
     }
+
+    /* ===========================
+     * 사진(수유일지·수첩·캡처) AI 분석 & 날짜 선택 입력
+     * =========================== */
+    let photoSession = {
+      days: [],
+      selectedChoiceKey: '',
+      selectedDayIdx: -1,
+      items: []
+    };
+
+    function triggerPhotoUpload() {
+      if (isBusy) return;
+      const input = document.getElementById('photoFileInput');
+      if (!input) return;
+      input.value = '';
+      input.click();
+    }
+
+    function closePhotoModal() {
+      if (isBusy) return;
+      photoSession = { days: [], selectedChoiceKey: '', selectedDayIdx: -1, items: [] };
+      const modal = document.getElementById('photoModal');
+      if (modal) modal.classList.remove('open');
+      const thumb = document.getElementById('photoThumbImg');
+      if (thumb) thumb.removeAttribute('src');
+    }
+
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('사진 파일을 읽지 못했습니다.'));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function compressPhotoForAnalysis(file) {
+      const rawDataUrl = await readFileAsDataUrl(file);
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const maxEdge = 1600;
+            let w = img.naturalWidth || img.width || 800;
+            let h = img.naturalHeight || img.height || 800;
+            if (Math.max(w, h) > maxEdge) {
+              const ratio = maxEdge / Math.max(w, h);
+              w = Math.max(1, Math.round(w * ratio));
+              h = Math.max(1, Math.round(h * ratio));
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            // 투명 PNG 캡처 배경이 검게 변하지 않도록 흰 배경 먼저 칠하기
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            const jpegDataUrl = canvas.toDataURL('image/jpeg', 0.84);
+            const base64 = jpegDataUrl.split(',')[1] || '';
+            resolve({
+              previewUrl: rawDataUrl,
+              base64,
+              mimeType: 'image/jpeg'
+            });
+          } catch (_) {
+            const parts = rawDataUrl.split(',');
+            resolve({
+              previewUrl: rawDataUrl,
+              base64: parts[1] || '',
+              mimeType: file.type || 'image/jpeg'
+            });
+          }
+        };
+        img.onerror = () => {
+          const parts = rawDataUrl.split(',');
+          resolve({
+            previewUrl: rawDataUrl,
+            base64: parts[1] || '',
+            mimeType: file.type || 'image/jpeg'
+          });
+        };
+        img.src = rawDataUrl;
+      });
+    }
+
+    function summarizeDayRecords(records) {
+      const counts = {};
+      (records || []).forEach(r => {
+        const c = r.category || '메모';
+        counts[c] = (counts[c] || 0) + 1;
+      });
+      const breakdown = Object.keys(counts).map(k => `${k} ${counts[k]}`).join(' · ');
+      return `${(records || []).length}건${breakdown ? ' (' + breakdown + ')' : ''}`;
+    }
+
+    function formatShortDateChoiceLabel(isoDate, fallbackLabel) {
+      if (!isIsoDateStr(isoDate)) return fallbackLabel || '날짜 미상';
+      const [, mm, dd] = isoDate.split('-').map(Number);
+      const dt = new Date(Date.UTC(Number(isoDate.slice(0, 4)), mm - 1, dd));
+      const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
+      return `${mm}월 ${dd}일 (${weekdays[dt.getUTCDay()]})`;
+    }
+
+    function buildDemoPhotoAnalysis() {
+      const today = getKstDateStr();
+      const yest = shiftIsoDate(today, -1);
+      const [, tm, td] = today.split('-').map(Number);
+      const [, ym, yd] = yest.split('-').map(Number);
+      return {
+        ok: true,
+        reply: `(미리보기 예시) 사진에서 ${ym}월 ${yd}일(4건), ${tm}월 ${td}일(4건) 기록을 찾았어요! 어느 날짜를 입력할까요?`,
+        days: [
+          {
+            date: yest,
+            label: `${ym}월 ${yd}일`,
+            records: [
+              { time: '02:00', category: '수유', detail: '모유', value: 80, unit: 'ml', memo: '' },
+              { time: '05:20', category: '수유', detail: '분유', value: 120, unit: 'ml', memo: '' },
+              { time: '14:00', category: '체온', detail: '체온측정', value: 37.0, unit: '℃', memo: '' },
+              { time: '15:20', category: '목욕', detail: '목욕', value: 1, unit: '회', memo: '' }
+            ]
+          },
+          {
+            date: today,
+            label: `${tm}월 ${td}일`,
+            records: [
+              { time: '01:30', category: '수유', detail: '모유', value: 80, unit: 'ml', memo: '' },
+              { time: '01:30', category: '기저귀', detail: '소변', value: 1, unit: '회', memo: '' },
+              { time: '04:15', category: '수유', detail: '분유', value: 100, unit: 'ml', memo: '' },
+              { time: '14:00', category: '체온', detail: '체온측정', value: 36.8, unit: '℃', memo: '' }
+            ]
+          }
+        ]
+      };
+    }
+
+    async function handlePhotoFileChange(e) {
+      const file = e && e.target && e.target.files ? e.target.files[0] : null;
+      if (!file || isBusy) return;
+      clearConversation();
+
+      photoSession = { days: [], selectedChoiceKey: '', selectedDayIdx: -1, items: [] };
+      document.getElementById('photoThumbName').textContent = file.name || '선택된 사진';
+      document.getElementById('photoThumbHint').textContent = 'AI가 날짜별 기록을 판독하고 있어요...';
+      document.getElementById('photoDateSection').style.display = 'none';
+      document.getElementById('photoRecordsSection').style.display = 'none';
+      const qBox = document.getElementById('photoQuestionBox');
+      qBox.className = 'photo-question-box';
+      qBox.textContent = '🤖 AI가 수유일지 사진 속 날짜와 기록을 분석하고 있어요...';
+      updatePhotoImportBtnState();
+      document.getElementById('photoModal').classList.add('open');
+
+      setBusy(true);
+      try {
+        const prepared = await compressPhotoForAnalysis(file);
+        const thumbEl = document.getElementById('photoThumbImg');
+        if (thumbEl && prepared.previewUrl) thumbEl.src = prepared.previewUrl;
+
+        let res;
+        if (!getGasUrl()) {
+          res = buildDemoPhotoAnalysis();
+        } else {
+          res = await callApi({
+            action: 'analyzePhoto',
+            imageBase64: prepared.base64,
+            mimeType: prepared.mimeType
+          });
+        }
+
+        if (!res || !res.ok || !Array.isArray(res.days) || res.days.length === 0) {
+          qBox.className = 'photo-question-box error';
+          qBox.textContent = '⚠️ ' + ((res && res.reply) || '사진에서 기록을 찾지 못했습니다.');
+          document.getElementById('photoThumbHint').textContent = '다른 사진으로 다시 시도해 주세요';
+          return;
+        }
+
+        photoSession.days = res.days;
+        document.getElementById('photoThumbHint').textContent = `인식된 날짜 ${res.days.length}개 · 입력할 날짜를 선택하세요`;
+        qBox.className = 'photo-question-box';
+        qBox.textContent = '💬 ' + (res.reply || '어느 날짜의 데이터를 입력할까요?');
+        renderPhotoDateChoices();
+        document.getElementById('photoDateSection').style.display = 'block';
+        speakText(res.reply || '어느 날짜의 데이터를 입력할까요?');
+      } catch (err) {
+        qBox.className = 'photo-question-box error';
+        qBox.textContent = '⚠️ 사진 분석 중 오류가 발생했습니다: ' + err.message;
+        document.getElementById('photoThumbHint').textContent = '네트워크 또는 배포 설정을 확인해 주세요';
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    function renderPhotoDateChoices() {
+      const grid = document.getElementById('photoDateGrid');
+      const days = photoSession.days || [];
+      if (!grid || !days.length) return;
+
+      const today = getKstDateStr();
+      const yest = shiftIsoDate(today, -1);
+      const cards = [];
+
+      // 사진에 날짜가 안 적힌 경우(단일 날짜 미상): 오늘 / 어제 / 직접 지정 선택지 제공
+      if (days.length === 1 && !days[0].date) {
+        const summary = summarizeDayRecords(days[0].records);
+        cards.push({
+          key: 'unknown-today',
+          dayIdx: 0,
+          targetDate: today,
+          title: `📅 오늘 (${formatShortDateChoiceLabel(today)})`,
+          sub: summary
+        });
+        cards.push({
+          key: 'unknown-yest',
+          dayIdx: 0,
+          targetDate: yest,
+          title: `📅 어제 (${formatShortDateChoiceLabel(yest)})`,
+          sub: summary
+        });
+        cards.push({
+          key: 'unknown-custom',
+          dayIdx: 0,
+          targetDate: today,
+          focusDateInput: true,
+          title: '📅 다른 날짜 직접 선택',
+          sub: summary
+        });
+      } else {
+        days.forEach((d, idx) => {
+          const targetDate = isIsoDateStr(d.date) ? d.date : today;
+          const title = isIsoDateStr(d.date)
+            ? `📅 ${formatShortDateChoiceLabel(d.date, d.label)}`
+            : `📅 ${d.label || '날짜 직접 선택'}`;
+          cards.push({
+            key: `day-${idx}`,
+            dayIdx: idx,
+            targetDate,
+            focusDateInput: !isIsoDateStr(d.date),
+            title,
+            sub: summarizeDayRecords(d.records)
+          });
+        });
+      }
+
+      grid.innerHTML = cards.map(c => `
+        <button type="button"
+                class="photo-date-card${photoSession.selectedChoiceKey === c.key ? ' active' : ''}"
+                data-photo-choice-key="${escapeHtml(c.key)}"
+                data-photo-day-idx="${c.dayIdx}"
+                data-photo-target-date="${escapeHtml(c.targetDate)}"
+                data-photo-focus-date="${c.focusDateInput ? '1' : ''}">
+          <div class="photo-date-title">${escapeHtml(c.title)}</div>
+          <div class="photo-date-sub">${escapeHtml(c.sub)}</div>
+        </button>
+      `).join('');
+    }
+
+    function buildRecordDupKey(timeStr, category, detail, value, unit) {
+      const t = normalizeToInputTime(timeStr) || String(timeStr || '').trim();
+      const v = hasVal(value) ? String(Number(value)) : '';
+      return `${t}|${String(category || '').trim()}|${String(detail || '').trim()}|${v}|${String(unit || '').trim()}`;
+    }
+
+    function applyDuplicateFlagsForDate(records, targetDate) {
+      const existingCounts = {};
+      if (isIsoDateStr(targetDate)) {
+        (appState.recentLogs || []).forEach(log => {
+          if (log.date !== targetDate) return;
+          const k = buildRecordDupKey(log.time, log.category, log.detail, log.value, log.unit);
+          existingCounts[k] = (existingCounts[k] || 0) + 1;
+        });
+      }
+      return (records || []).map(r => {
+        const k = buildRecordDupKey(r.time, r.category, r.detail, r.value, r.unit);
+        let isDup = false;
+        if (existingCounts[k] > 0) {
+          isDup = true;
+          existingCounts[k]--;
+        }
+        return {
+          record: { ...r },
+          isDup,
+          checked: !isDup
+        };
+      });
+    }
+
+    function selectPhotoChoice(choiceKey, dayIdx, targetDate, focusDateInput) {
+      const day = (photoSession.days || [])[dayIdx];
+      if (!day) return;
+      photoSession.selectedChoiceKey = choiceKey;
+      photoSession.selectedDayIdx = dayIdx;
+      const dateInput = document.getElementById('photoTargetDate');
+      const resolvedDate = isIsoDateStr(targetDate) ? targetDate : getKstDateStr();
+      dateInput.value = resolvedDate;
+      photoSession.items = applyDuplicateFlagsForDate(day.records, resolvedDate);
+
+      renderPhotoDateChoices();
+      document.getElementById('photoRecordsSection').style.display = 'block';
+      renderPhotoRecordList();
+      if (focusDateInput) {
+        dateInput.focus();
+      }
+    }
+
+    function handlePhotoTargetDateChange() {
+      const day = (photoSession.days || [])[photoSession.selectedDayIdx];
+      if (!day) return;
+      const nextDate = document.getElementById('photoTargetDate').value;
+      photoSession.items = applyDuplicateFlagsForDate(day.records, nextDate);
+      renderPhotoRecordList();
+    }
+
+    function togglePhotoSelectAll() {
+      if (!photoSession.items.length) return;
+      const allChecked = photoSession.items.every(x => x.checked);
+      photoSession.items.forEach(x => { x.checked = !allChecked; });
+      renderPhotoRecordList();
+    }
+
+    function renderPhotoRecordList() {
+      const listEl = document.getElementById('photoRecordList');
+      const countLbl = document.getElementById('photoSelectedCountLabel');
+      const items = photoSession.items || [];
+
+      const checkedCount = items.filter(x => x.checked).length;
+      const dupCount = items.filter(x => x.isDup).length;
+      if (dupCount > 0) {
+        countLbl.textContent = `총 ${items.length}건 중 ${checkedCount}건 선택됨 (기존 중복 ${dupCount}건)`;
+      } else {
+        countLbl.textContent = `총 ${items.length}건 중 ${checkedCount}건 선택됨`;
+      }
+
+      listEl.innerHTML = items.map((entry, idx) => {
+        const r = entry.record;
+        const valStr = hasVal(r.value) ? `${r.value}${r.unit || ''}` : '';
+        return `
+          <label class="photo-rec-item${entry.checked ? '' : ' unchecked'}">
+            <input type="checkbox" data-photo-rec-idx="${idx}" ${entry.checked ? 'checked' : ''} />
+            <span class="photo-rec-time">${escapeHtml(r.time || '00:00')}</span>
+            <span class="cat-tag">${escapeHtml(r.category || '')}</span>
+            <span class="photo-rec-body">
+              <strong>${escapeHtml(r.detail || r.category || '')}${valStr ? ' ' + escapeHtml(valStr) : ''}</strong>
+              ${r.memo ? `<span style="color:var(--muted);"> · ${escapeHtml(r.memo)}</span>` : ''}
+            </span>
+            ${entry.isDup ? '<span class="dup-badge">기존 기록</span>' : ''}
+          </label>
+        `;
+      }).join('');
+
+      updatePhotoImportBtnState();
+    }
+
+    function updatePhotoImportBtnState() {
+      const btn = document.getElementById('photoImportBtn');
+      if (!btn) return;
+      if (photoSession.selectedDayIdx < 0) {
+        btn.disabled = true;
+        btn.textContent = '날짜를 선택해 주세요';
+        return;
+      }
+      const targetDate = document.getElementById('photoTargetDate').value;
+      const checkedCount = (photoSession.items || []).filter(x => x.checked).length;
+      if (!isIsoDateStr(targetDate)) {
+        btn.disabled = true;
+        btn.textContent = '날짜를 확인해 주세요';
+        return;
+      }
+      if (checkedCount === 0) {
+        btn.disabled = true;
+        btn.textContent = '입력할 항목을 체크해 주세요';
+        return;
+      }
+      const [, mm, dd] = targetDate.split('-').map(Number);
+      btn.disabled = Boolean(isBusy);
+      btn.textContent = `📥 ${mm}월 ${dd}일 데이터 ${checkedCount}건 입력`;
+    }
+
+    async function submitPhotoImport() {
+      if (isBusy || photoSession.selectedDayIdx < 0) return;
+      const targetDate = document.getElementById('photoTargetDate').value;
+      if (!isIsoDateStr(targetDate)) {
+        showReply('입력할 날짜를 정확히 선택해 주세요.', true);
+        return;
+      }
+      const selectedRecords = (photoSession.items || [])
+        .filter(x => x.checked)
+        .map(x => x.record);
+      if (!selectedRecords.length) return;
+
+      const [, mm, dd] = targetDate.split('-').map(Number);
+
+      if (!getGasUrl()) {
+        const now = Date.now();
+        selectedRecords.forEach((r, idx) => {
+          demoLogs.push({
+            id: `DEMO-PHOTO-${now}-${idx}`,
+            date: targetDate,
+            time: r.time || '00:00',
+            category: r.category,
+            detail: r.detail || '',
+            value: r.value !== undefined ? r.value : '',
+            unit: r.unit || '',
+            memo: r.memo || '',
+            source: 'AI사진'
+          });
+        });
+        demoLogs.sort((a, b) => (`${b.date} ${b.time}`).localeCompare(`${a.date} ${a.time}`));
+        persistDemoLogs();
+        closePhotoModal();
+        showReply(`${formatLocalReply('create', `${mm}월 ${dd}일 기록 ${selectedRecords.length}건`)} (미리보기)`);
+        renderAll(buildDemoState());
+        return;
+      }
+
+      setBusy(true);
+      try {
+        const res = await callApi({
+          action: 'importPhotoRecords',
+          date: targetDate,
+          records: selectedRecords,
+          source: 'AI사진'
+        });
+        if (res && res.ok) {
+          setBusy(false);
+          closePhotoModal();
+          if (document.getElementById('viewHistory').classList.contains('active') && historySubTab === 'daily') {
+            document.getElementById('filterDate').value = targetDate;
+          }
+          showReply(res.reply, false);
+          renderAll(res);
+        } else {
+          const qBox = document.getElementById('photoQuestionBox');
+          qBox.className = 'photo-question-box error';
+          qBox.textContent = '⚠️ ' + ((res && res.reply) || '사진 기록 저장에 실패했습니다.');
+        }
+      } catch (err) {
+        const qBox = document.getElementById('photoQuestionBox');
+        qBox.className = 'photo-question-box error';
+        qBox.textContent = '⚠️ 저장 중 오류가 발생했습니다: ' + err.message;
+      } finally {
+        if (isBusy) setBusy(false);
+      }
+    }
+
+    document.getElementById('photoDateGrid').addEventListener('click', (e) => {
+      const card = e.target.closest('button[data-photo-choice-key]');
+      if (!card || isBusy) return;
+      selectPhotoChoice(
+        card.dataset.photoChoiceKey,
+        Number(card.dataset.photoDayIdx),
+        card.dataset.photoTargetDate,
+        card.dataset.photoFocusDate === '1'
+      );
+    });
+
+    document.getElementById('photoRecordList').addEventListener('change', (e) => {
+      const cb = e.target.closest('input[data-photo-rec-idx]');
+      if (!cb || isBusy) return;
+      const idx = Number(cb.dataset.photoRecIdx);
+      if (photoSession.items[idx]) {
+        photoSession.items[idx].checked = cb.checked;
+        renderPhotoRecordList();
+      }
+    });
 
     init();
   </script>

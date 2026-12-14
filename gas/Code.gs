@@ -104,6 +104,12 @@ function doPost(e) {
         };
       }));
     }
+    if (action === 'analyzePhoto') {
+      return jsonOut_(analyzePhoto(req.imageBase64, req.mimeType, tone));
+    }
+    if (action === 'importPhotoRecords') {
+      return jsonOut_(withScriptLock_(() => importPhotoRecords(req.date, req.records, req.source || 'AI사진', tone)));
+    }
     if (action === 'saveSettings') {
       return jsonOut_(withScriptLock_(() => saveSettings_(req.apiKey, req.newPin)));
     }
@@ -153,6 +159,7 @@ function getConfig_() {
   const config = {
     babyName: '연준',
     model: 'gemini-3.5-flash-lite',
+    photoModel: '',
     taskListName: '연준이 기록',
     defaultUnit: 'ml'
   };
@@ -161,6 +168,7 @@ function getConfig_() {
     rows.forEach(([key, val]) => {
       if (key === '아기이름' && val) config.babyName = String(val).trim();
       if (key === 'Gemini_API_모델' && val) config.model = String(val).trim();
+      if (key === 'Gemini_사진_모델' && val) config.photoModel = String(val).trim();
       if (key === 'Google_Tasks_목록명' && val) config.taskListName = String(val).trim();
       if (key === '기본_분유단위' && val) config.defaultUnit = String(val).trim();
     });
@@ -267,11 +275,14 @@ function resolveNumericUpdate_(incoming, currentVal) {
   return isNaN(num) ? currentVal : num;
 }
 
+let idCounter_ = Math.floor(Math.random() * 9000);
+
 function generateId_(dateStr) {
   const compact = String(dateStr).replace(/-/g, '');
   const hms = Utilities.formatDate(new Date(), TZ, 'HHmmss');
-  const rand = Math.floor(1000 + Math.random() * 9000);
-  return `REC-${compact}-${hms}-${rand}`;
+  idCounter_ = (idCounter_ + 1) % 9000;
+  const fourDigits = 1000 + idCounter_;
+  return `REC-${compact}-${hms}-${fourDigits}`;
 }
 
 function nowDate_() {
@@ -1229,3 +1240,443 @@ function syncGoogleTasksWithAI() {
     Tasks.Tasks.update(task, targetList.id, task.id);
   });
 }
+
+/* ===========================
+ * 사진(수유일지·수첩·캡처) AI 분석 & 날짜 선택 일괄 입력
+ * =========================== */
+
+const ALLOWED_CATEGORIES_ = ['수유', '기저귀', '수면', '체온', '목욕', '병원', '예방접종', '투약', '성장', '메모'];
+const ALLOWED_IMAGE_MIMES_ = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
+
+function normalizePhotoTime_(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const ampm = s.match(/^(오전|오후)\s*(\d{1,2})(?::(\d{1,2}))?/);
+  if (ampm) {
+    let h = Number(ampm[2]);
+    const m = ampm[3] !== undefined ? Number(ampm[3]) : 0;
+    if (ampm[1] === '오후' && h < 12) h += 12;
+    if (ampm[1] === '오전' && h === 12) h = 0;
+    if (h === 24 && m === 0) return '23:59';
+    if (h === 24) h = 0;
+    if (h >= 0 && h <= 23 && m >= 0 && m <= 59) {
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+  }
+  const hm = s.match(/^(\d{1,2})\s*:\s*(\d{1,2})?(?::\d{1,2})?$/);
+  if (hm) {
+    let h = Number(hm[1]);
+    const m = hm[2] !== undefined && hm[2] !== '' ? Number(hm[2]) : 0;
+    if (h === 24 && m === 0) return '23:59';
+    if (h === 24) h = 0;
+    if (h >= 0 && h <= 23 && m >= 0 && m <= 59) {
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+  }
+  const hOnly = s.match(/^(\d{1,2})\s*시(?:\s*(\d{1,2})\s*분)?$/);
+  if (hOnly) {
+    let h = Number(hOnly[1]);
+    const m = hOnly[2] !== undefined ? Number(hOnly[2]) : 0;
+    if (h === 24 && m === 0) return '23:59';
+    if (h === 24) h = 0;
+    if (h >= 0 && h <= 23 && m >= 0 && m <= 59) {
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+  }
+  return '';
+}
+
+function inferIsoDateFromText_(rawDate, rawLabel) {
+  const today = nowDate_();
+  const [curY, curM] = today.split('-').map(Number);
+
+  const normFull = formatCellDate_(rawDate);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(normFull)) {
+    const [, mm, dd] = normFull.split('-').map(Number);
+    return {
+      date: normFull,
+      label: String(rawLabel || '').trim() || `${mm}월 ${dd}일`
+    };
+  }
+
+  const combined = `${String(rawDate || '')} ${String(rawLabel || '')}`.trim();
+  const md = combined.match(/(\d{1,2})\s*(?:월|\/|-|\.)\s*(\d{1,2})\s*일?/);
+  if (md) {
+    const mm = Number(md[1]);
+    const dd = Number(md[2]);
+    if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) {
+      let y = curY;
+      if (curM === 1 && mm === 12) y = curY - 1;
+      const iso = `${y}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+      return {
+        date: iso,
+        label: `${mm}월 ${dd}일`
+      };
+    }
+  }
+
+  return {
+    date: '',
+    label: String(rawLabel || '').trim() || '날짜 미상'
+  };
+}
+
+function normalizePhotoRecord_(rec) {
+  if (!rec || typeof rec !== 'object') return null;
+  let cat = String(rec.category || '').trim();
+  let detail = String(rec.detail || '').trim();
+  let val = toNumberOrEmpty_(rec.value);
+  let unit = String(rec.unit || '').trim();
+  const memo = String(rec.memo || '').trim();
+  const time = normalizePhotoTime_(rec.time) || '00:00';
+
+  if (cat === '분유' || cat === '모유' || cat === '유축') {
+    detail = detail || cat;
+    cat = '수유';
+  } else if (cat === '소변' || cat === '대변' || cat === '혼합') {
+    detail = detail || cat;
+    cat = '기저귀';
+  } else if (cat === '낮잠' || cat === '밤잠' || cat === '통잠') {
+    detail = detail || cat;
+    cat = '수면';
+  }
+
+  if (ALLOWED_CATEGORIES_.indexOf(cat) === -1) {
+    cat = '메모';
+  }
+
+  if (cat === '수유') {
+    if (!detail) detail = '분유';
+    if (val !== '' && !unit) unit = 'ml';
+  } else if (cat === '기저귀') {
+    if (!detail) detail = '소변';
+    if (val === '') val = 1;
+    if (!unit) unit = '회';
+  } else if (cat === '목욕') {
+    if (!detail) detail = '목욕';
+    if (val === '') val = 1;
+    if (!unit) unit = '회';
+  } else if (cat === '체온') {
+    if (!detail) detail = '체온측정';
+    if (!unit) unit = '℃';
+  } else if (cat === '수면') {
+    if (!detail) {
+      const h = Number(time.split(':')[0]);
+      detail = (h >= 19 || h < 7) ? '밤잠' : '낮잠';
+    }
+    if (val === '') val = 60;
+    if (!unit) unit = '분';
+  }
+
+  if (!detail && val === '' && !memo) return null;
+
+  const out = {
+    time,
+    category: cat,
+    detail,
+    value: val,
+    unit,
+    memo
+  };
+  if (rec.medical && typeof rec.medical === 'object') {
+    out.medical = rec.medical;
+  }
+  return out;
+}
+
+function buildPhotoQuestionReply_(days, tone) {
+  const t = normalizeTone_(tone);
+  const hasKnownDate = days.some(d => Boolean(d.date));
+  const summaryPart = days.map(d => `${d.label}(${d.records.length}건)`).join(', ');
+
+  if (!hasKnownDate) {
+    const total = days.reduce((s, d) => s + d.records.length, 0);
+    if (t === 'polite') return `사진에서 기록 ${total}건을 찾았습니다. 어느 날짜로 입력할지 선택해 주세요.`;
+    if (t === 'casual') return `사진에서 기록 ${total}건 찾았어! 어느 날짜로 넣을까?`;
+    if (t === 'minimal') return `기록 ${total}건 인식 · 입력 날짜 선택`;
+    return `사진에서 기록 ${total}건을 찾았어요! 어느 날짜로 입력할까요?`;
+  }
+
+  if (t === 'polite') return `사진에서 ${summaryPart} 기록을 찾았습니다. 입력하실 날짜를 선택해 주세요.`;
+  if (t === 'casual') return `사진에서 ${summaryPart} 찾았어! 어느 날짜 데이터를 넣을까?`;
+  if (t === 'minimal') return `${summaryPart} 인식 · 입력 날짜 선택`;
+  return `사진에서 ${summaryPart} 기록을 찾았어요! 어느 날짜를 입력할까요?`;
+}
+
+function normalizeAnalyzedPhotoPlan_(plan, tone) {
+  const rawDays = (plan && Array.isArray(plan.days)) ? plan.days : [];
+  const mergedMap = {};
+  const orderedKeys = [];
+
+  rawDays.forEach((d, idx) => {
+    if (!d || typeof d !== 'object') return;
+    const rawRecs = Array.isArray(d.records) ? d.records : [];
+    const recs = rawRecs.map(normalizePhotoRecord_).filter(Boolean);
+    if (!recs.length) return;
+
+    const info = inferIsoDateFromText_(d.date, d.label);
+    const key = info.date || `UNKNOWN-${idx}`;
+    if (!mergedMap[key]) {
+      mergedMap[key] = {
+        date: info.date,
+        label: info.label,
+        records: []
+      };
+      orderedKeys.push(key);
+    }
+    mergedMap[key].records.push(...recs);
+  });
+
+  const days = orderedKeys.map(k => {
+    const bucket = mergedMap[k];
+    bucket.records.sort((a, b) => a.time.localeCompare(b.time));
+    return bucket;
+  });
+
+  if (!days.length) {
+    return {
+      ok: false,
+      reply: '사진에서 육아 기록을 찾지 못했어요. 글씨가 잘 보이게 다시 찍어 주실래요?',
+      days: []
+    };
+  }
+
+  return {
+    ok: true,
+    reply: buildPhotoQuestionReply_(days, tone),
+    days
+  };
+}
+
+function analyzePhoto(imageBase64, mimeType, tone) {
+  const safeTone = normalizeTone_(tone);
+  const apiKey = PropertiesService.getUserProperties().getProperty('GEMINI_API_KEY');
+  if (!apiKey || !String(apiKey).trim()) {
+    return {
+      ok: false,
+      error: 'API_KEY_REQUIRED',
+      reply: '사진 AI 분석을 사용하려면 ⚙️ 설정에서 Gemini API 키를 먼저 저장해 주세요.'
+    };
+  }
+
+  let cleanBase64 = String(imageBase64 || '').trim();
+  let detectedMime = String(mimeType || '').trim().toLowerCase();
+  const dataUrlMatch = cleanBase64.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,([\s\S]+)$/);
+  if (dataUrlMatch) {
+    if (!detectedMime) detectedMime = dataUrlMatch[1].toLowerCase();
+    cleanBase64 = dataUrlMatch[2];
+  }
+  cleanBase64 = cleanBase64.replace(/\s+/g, '');
+
+  if (!cleanBase64) {
+    return { ok: false, reply: '업로드된 사진 데이터가 비어 있습니다.' };
+  }
+  if (cleanBase64.length > 9000000) {
+    return { ok: false, reply: '사진 용량이 너무 큽니다. 조금 더 작은 이미지로 다시 시도해 주세요.' };
+  }
+  if (ALLOWED_IMAGE_MIMES_.indexOf(detectedMime) === -1) {
+    detectedMime = 'image/jpeg';
+  }
+
+  const config = getConfig_();
+  const plan = callGeminiPhotoAnalyzer_(apiKey.trim(), config, cleanBase64, detectedMime);
+  return normalizeAnalyzedPhotoPlan_(plan, safeTone);
+}
+
+function callGeminiPhotoAnalyzer_(apiKey, config, base64Data, mimeType) {
+  const chosenModel = (config.photoModel || config.model || 'gemini-3.5-flash-lite').replace(/^models\//, '');
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(chosenModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const todayStr = nowDate_();
+
+  const systemPrompt = `당신은 한국 육아 수유일지(산후도우미 수유일지, 수기 육아수첩, 앱 캡처 등) 사진을 정밀하게 판독해 날짜별 구조화된 JSON으로 추출하는 AI 에이전트입니다.
+현재 기준 날짜: ${todayStr} (한국시간)
+
+[판독 및 추출 핵심 규칙]
+1. 날짜별 분리 (days 배열):
+   - 한 장의 사진에 여러 날짜 열(예: "서비스일: 12월 14일", "서비스일: 12월 15일")이 나란히 있으면 각 날짜 열을 별도의 days 원소로 분리하세요.
+   - 실제 수기/인쇄 기록이 1건도 없는 빈 날짜 열이나 잘린 빈 열은 days에 포함하지 마세요.
+   - 연도가 적혀 있지 않으면 현재 날짜(${todayStr})의 연도를 붙여 "YYYY-MM-DD"로 작성하세요(단, 현재가 1월인데 12월 기록이면 전년도).
+   - 사진 어디에도 날짜가 적혀 있지 않으면 date는 ""(빈 문자열), label은 "날짜 미상"으로 두세요.
+2. 시간(time, 24시간제 "HH:mm"):
+   - "01:" ~ "24:"처럼 인쇄된 시(hour) 옆에 손글씨로 적힌 분(minute)을 결합하세요 (예: "02: 00" → "02:00", "11: 06" → "11:06").
+   - 분이 비어 있는 시간 행(예: "14:" 옆에 "36.8°"만 적힘)은 정각("14:00")으로 변환하세요.
+   - 한 시간 행의 점선 위·아래에 두 시각(예: 18:00과 18:30)이 적혀 있으면 각각의 시각으로 분리하세요.
+   - "24:00"은 해당 서비스일의 마지막 시각인 "23:59"로 변환하세요.
+3. "수유종류/량" 열 해석:
+   - 약어: "모" 또는 "모유" → category:"수유", detail:"모유" / "분" 또는 "분유" → category:"수유", detail:"분유" / "유" 또는 "유축" → category:"수유", detail:"유축".
+   - 숫자만 적혀 있으면 unit:"ml"를 기본으로 하고, "15분"처럼 분 단위가 명시된 경우에만 unit:"분"으로 설정하세요.
+   - 한 칸에 "모유50/분유60"처럼 두 가지가 함께 적혀 있으면 같은 time을 가진 2개의 레코드로 각각 분리하세요.
+   - 괄호 안 메모나 특이사항은 memo에 적으세요.
+   - 수유 칸에 "37°", "36.8°", "37.2℃" 등 체온이 적혀 있으면 수유가 아니라 category:"체온", detail:"체온측정", value:36.8, unit:"℃"로 추출하세요.
+   - 수유 칸에 "목욕"이 적혀 있으면 category:"목욕", detail:"목욕", value:1, unit:"회"로 추출하세요.
+   - 약/비타민/영양제는 category:"투약", 기타 관찰 메모는 category:"메모"로 추출하세요.
+4. "소변" / "대변" 체크 열 해석:
+   - 같은 시간 행에 수유 기록이 있더라도 "소변"이나 "대변" 칸에 체크 표시(✓, v, ㄴ, L, ○ 등)가 있으면 해당 시각에 기저귀 레코드를 별도로 함께 추가하세요.
+   - 소변 체크 → category:"기저귀", detail:"소변", value:1, unit:"회"
+   - 대변 체크 → category:"기저귀", detail:"대변", value:1, unit:"회"
+5. "수면" 체크 열 해석:
+   - "X" 또는 "✕" 표시는 기상(깨어 있음)을 의미하므로 절대 수면 레코드로 만들지 마세요.
+   - "○", "✓", "ㄴ" 등 수면 표시가 연속된 시간 행에 이어지면(또는 직후 "X" 기상 행까지 이어지면) 하나의 수면 구간으로 묶어 시작 시각을 time으로 두고, category:"수면", detail:(19:00~06:59 시작은 "밤잠", 07:00~18:59 시작은 "낮잠"), value:수면시간(분), unit:"분", memo:"HH:mm~HH:mm"으로 생성하세요. 단독 1칸 수면 표시는 value:60, unit:"분"으로 기록하세요.
+6. 카테고리는 반드시 다음 중 하나만 사용: 수유, 기저귀, 수면, 체온, 목욕, 병원, 예방접종, 투약, 성장, 메모.
+7. 반드시 아래 JSON 스키마만 출력하세요.
+
+출력 JSON 스키마:
+{
+  "days": [
+    {
+      "date": "YYYY-MM-DD 또는 빈 문자열",
+      "label": "12월 14일",
+      "records": [
+        {
+          "time": "HH:mm",
+          "category": "수유",
+          "detail": "모유",
+          "value": 80,
+          "unit": "ml",
+          "memo": ""
+        }
+      ]
+    }
+  ]
+}`;
+
+  const payload = {
+    contents: [{
+      role: 'user',
+      parts: [
+        { inlineData: { mimeType, data: base64Data } },
+        { text: '이 육아 기록 사진에 적힌 모든 날짜와 각 날짜의 시간별 기록을 빠짐없이 JSON으로 추출해 주세요.' }
+      ]
+    }],
+    systemInstruction: { parts: [{ text: systemPrompt }] },
+    generationConfig: {
+      temperature: 0.1,
+      responseMimeType: 'application/json'
+    }
+  };
+
+  let response, code, rawBody, body;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    response = UrlFetchApp.fetch(url, {
+      method: 'post',
+      contentType: 'application/json',
+      payload: JSON.stringify(payload),
+      muteHttpExceptions: true
+    });
+    code = response.getResponseCode();
+    rawBody = response.getContentText();
+    if ((code === 503 || code === 429) && attempt === 0) {
+      Utilities.sleep(1200);
+      continue;
+    }
+    break;
+  }
+
+  body = JSON.parse(rawBody);
+  if (code !== 200) {
+    throw new Error(body.error ? `${code} ${body.error.message}` : `HTTP ${code}`);
+  }
+  if (!body.candidates || !body.candidates[0] || !body.candidates[0].content) {
+    throw new Error('Gemini 사진 분석 응답이 비어 있습니다.');
+  }
+  let rawText = body.candidates[0].content.parts[0].text || '';
+  rawText = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+  return JSON.parse(rawText);
+}
+
+function importPhotoRecords(targetDate, records, source, tone) {
+  const safeTone = normalizeTone_(tone);
+  const dateStr = formatCellDate_(targetDate);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+    return { ok: false, reply: '입력할 날짜를 정확히 선택해 주세요 (YYYY-MM-DD).' };
+  }
+  if (!Array.isArray(records) || records.length === 0) {
+    return { ok: false, reply: '입력할 기록이 선택되지 않았습니다.' };
+  }
+
+  const normalized = records
+    .slice(0, 250)
+    .map(normalizePhotoRecord_)
+    .filter(Boolean);
+
+  if (!normalized.length) {
+    return { ok: false, reply: '유효한 기록 항목이 없습니다.' };
+  }
+
+  const sheet = getLogSheet_();
+  const src = String(source || 'AI사진').trim() || 'AI사진';
+  const ts = nowTimestamp_();
+  const logRows = [];
+  const medRows = [];
+
+  normalized.forEach(rec => {
+    const id = generateId_(dateStr);
+    const row = [
+      id,
+      dateStr,
+      rec.time || nowTime_(),
+      rec.category,
+      rec.detail || '',
+      toNumberOrEmpty_(rec.value),
+      rec.unit || '',
+      rec.memo || '',
+      src,
+      ts
+    ];
+    logRows.push(row);
+
+    if (rec.category === '병원' || rec.category === '예방접종' || rec.category === '성장') {
+      const m = rec.medical || {};
+      const weightVal = toNumberOrEmpty_(
+        m.weightKg !== undefined && m.weightKg !== ''
+          ? m.weightKg
+          : (rec.category === '성장' && rec.unit === 'kg' ? rec.value : '')
+      );
+      const heightVal = toNumberOrEmpty_(
+        m.heightCm !== undefined && m.heightCm !== ''
+          ? m.heightCm
+          : (rec.category === '성장' && rec.unit === 'cm' ? rec.value : '')
+      );
+      const headVal = toNumberOrEmpty_(m.headCm);
+      medRows.push([
+        dateStr,
+        rec.category,
+        m.hospitalOrItem || rec.detail || rec.category,
+        weightVal,
+        heightVal,
+        headVal,
+        m.diagnosisOrVaccine || rec.detail || '',
+        m.prescriptionOrMemo || rec.memo || '',
+        m.nextDate || ''
+      ]);
+    }
+  });
+
+  if (logRows.length === 1) {
+    sheet.appendRow(logRows[0]);
+  } else {
+    const startRow = sheet.getLastRow() + 1;
+    sheet.getRange(startRow, 1, logRows.length, 10).setValues(logRows);
+  }
+
+  if (medRows.length === 1) {
+    getMedicalSheet_().appendRow(medRows[0]);
+  } else if (medRows.length > 1) {
+    const medSheet = getMedicalSheet_();
+    const medStart = medSheet.getLastRow() + 1;
+    medSheet.getRange(medStart, 1, medRows.length, 9).setValues(medRows);
+  }
+
+  const [, mm, dd] = dateStr.split('-').map(Number);
+  const label = `${mm}월 ${dd}일 기록 ${logRows.length}건`;
+
+  return {
+    ok: true,
+    date: dateStr,
+    createdCount: logRows.length,
+    createdRecords: logRows.map(rowToObj_),
+    reply: formatActionReply_(safeTone, 'create', label),
+    ...buildDashboardPayload_(0, 0, 7, true)
+  };
+}
+
