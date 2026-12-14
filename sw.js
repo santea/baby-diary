@@ -1,4 +1,4 @@
-const CACHE_NAME = 'baby-diary-v14';
+const CACHE_NAME = 'baby-diary-v15';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {

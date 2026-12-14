@@ -864,7 +864,7 @@
     <div class="modal">
       <h3>📷 사진으로 기록 입력</h3>
       <div class="photo-thumb-bar">
-        <img id="photoThumbImg" class="photo-thumb" alt="업로드 사진 미리보기" />
+        <img id="photoThumbImg" class="photo-thumb" alt="업로드 사진 미리보기" style="display:none;" />
         <div class="photo-thumb-meta">
           <div id="photoThumbName" class="photo-thumb-name">선택된 사진</div>
           <div id="photoThumbHint">AI가 날짜별 기록을 판독합니다</div>
@@ -1303,6 +1303,8 @@
         '.mini-btn',
         '.reply-chip',
         '.photo-date-card',
+        '#photoTargetDate',
+        '#photoRecordList input[type="checkbox"]',
         '#photoCancelBtn',
         '#editSaveBtn',
         '#medSaveBtn',
@@ -1394,16 +1396,30 @@
     function getGasUrl() { return (localStorage.getItem(LS_URL) || '').trim(); }
     function getPin() { return (localStorage.getItem(LS_PIN) || '').trim(); }
 
-    async function callApi(payload, overridePin) {
+    async function callApi(payload, overridePin, timeoutMs) {
       const url = getGasUrl();
       if (!url) return null;
       const pin = overridePin !== undefined ? overridePin : getPin();
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ ...payload, pin, tone: getTone() }),
-        redirect: 'follow'
-      });
+      const waitMs = timeoutMs || (payload && payload.action === 'analyzePhoto' ? 65000 : 30000);
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timerId = controller ? setTimeout(() => controller.abort(), waitMs) : null;
+      let res;
+      try {
+        res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ ...payload, pin, tone: getTone() }),
+          redirect: 'follow',
+          signal: controller ? controller.signal : undefined
+        });
+      } catch (err) {
+        if (err && err.name === 'AbortError') {
+          throw new Error('서버 응답 시간이 초과되었습니다. 네트워크 상태를 확인한 뒤 다시 시도해 주세요.');
+        }
+        throw err;
+      } finally {
+        if (timerId) clearTimeout(timerId);
+      }
       const text = await res.text();
       let data;
       try {
@@ -2883,7 +2899,11 @@
       let totalFormula = 0, feedCount = 0, peeCount = 0, poopCount = 0, lastFeedTime = '-', lastTemp = '-';
       demoLogs.forEach(i => {
         if (i.date === today) {
-          if (i.category === '수유') { feedCount++; totalFormula += Number(i.value || 0); if (lastFeedTime === '-') lastFeedTime = i.time; }
+          if (i.category === '수유') {
+            feedCount++;
+            if (i.unit === 'ml' && !isNaN(Number(i.value))) totalFormula += Number(i.value);
+            if (lastFeedTime === '-') lastFeedTime = i.time;
+          }
           if (i.category === '기저귀') { if ((i.detail || '').includes('소변')) peeCount++; if ((i.detail || '').includes('대변')) poopCount++; }
           if (i.category === '체온' && lastTemp === '-') lastTemp = i.value + '℃';
         }
@@ -3009,11 +3029,17 @@
 
     function closePhotoModal() {
       if (isBusy) return;
+      if ('speechSynthesis' in window) {
+        try { window.speechSynthesis.cancel(); } catch (_) {}
+      }
       photoSession = { days: [], selectedChoiceKey: '', selectedDayIdx: -1, items: [] };
       const modal = document.getElementById('photoModal');
       if (modal) modal.classList.remove('open');
       const thumb = document.getElementById('photoThumbImg');
-      if (thumb) thumb.removeAttribute('src');
+      if (thumb) {
+        thumb.style.display = 'none';
+        thumb.removeAttribute('src');
+      }
     }
 
     function readFileAsDataUrl(file) {
@@ -3027,7 +3053,7 @@
 
     async function compressPhotoForAnalysis(file) {
       const rawDataUrl = await readFileAsDataUrl(file);
-      return new Promise((resolve) => {
+      return new Promise((resolve, reject) => {
         const img = new Image();
         img.onload = () => {
           try {
@@ -3048,26 +3074,42 @@
             ctx.fillRect(0, 0, w, h);
             ctx.drawImage(img, 0, 0, w, h);
             const jpegDataUrl = canvas.toDataURL('image/jpeg', 0.84);
+            canvas.width = 0;
+            canvas.height = 0;
             const base64 = jpegDataUrl.split(',')[1] || '';
+            if (base64.length > 8800000) {
+              reject(new Error('사진 용량이 너무 큽니다. 더 작은 사진으로 다시 시도해 주세요.'));
+              return;
+            }
             resolve({
-              previewUrl: rawDataUrl,
+              previewUrl: jpegDataUrl,
               base64,
               mimeType: 'image/jpeg'
             });
           } catch (_) {
             const parts = rawDataUrl.split(',');
+            const base64 = parts[1] || '';
+            if (base64.length > 8800000) {
+              reject(new Error('사진 용량이 너무 큽니다. JPG/PNG로 변환하거나 더 작은 사진으로 시도해 주세요.'));
+              return;
+            }
             resolve({
               previewUrl: rawDataUrl,
-              base64: parts[1] || '',
+              base64,
               mimeType: file.type || 'image/jpeg'
             });
           }
         };
         img.onerror = () => {
           const parts = rawDataUrl.split(',');
+          const base64 = parts[1] || '';
+          if (base64.length > 8800000) {
+            reject(new Error('사진 용량이 너무 큽니다. JPG/PNG로 변환하거나 더 작은 사진으로 시도해 주세요.'));
+            return;
+          }
           resolve({
             previewUrl: rawDataUrl,
-            base64: parts[1] || '',
+            base64,
             mimeType: file.type || 'image/jpeg'
           });
         };
@@ -3134,6 +3176,11 @@
       photoSession = { days: [], selectedChoiceKey: '', selectedDayIdx: -1, items: [] };
       document.getElementById('photoThumbName').textContent = file.name || '선택된 사진';
       document.getElementById('photoThumbHint').textContent = 'AI가 날짜별 기록을 판독하고 있어요...';
+      const thumbReset = document.getElementById('photoThumbImg');
+      if (thumbReset) {
+        thumbReset.style.display = 'none';
+        thumbReset.removeAttribute('src');
+      }
       document.getElementById('photoDateSection').style.display = 'none';
       document.getElementById('photoRecordsSection').style.display = 'none';
       const qBox = document.getElementById('photoQuestionBox');
@@ -3146,7 +3193,10 @@
       try {
         const prepared = await compressPhotoForAnalysis(file);
         const thumbEl = document.getElementById('photoThumbImg');
-        if (thumbEl && prepared.previewUrl) thumbEl.src = prepared.previewUrl;
+        if (thumbEl && prepared.previewUrl) {
+          thumbEl.src = prepared.previewUrl;
+          thumbEl.style.display = 'block';
+        }
 
         let res;
         if (!getGasUrl()) {
@@ -3248,7 +3298,11 @@
 
     function buildRecordDupKey(timeStr, category, detail, value, unit) {
       const t = normalizeToInputTime(timeStr) || String(timeStr || '').trim();
-      const v = hasVal(value) ? String(Number(value)) : '';
+      let v = '';
+      if (hasVal(value)) {
+        const n = Number(value);
+        v = isNaN(n) ? String(value).trim() : String(n);
+      }
       return `${t}|${String(category || '').trim()}|${String(detail || '').trim()}|${v}|${String(unit || '').trim()}`;
     }
 
@@ -3295,6 +3349,7 @@
     }
 
     function handlePhotoTargetDateChange() {
+      if (isBusy) return;
       const day = (photoSession.days || [])[photoSession.selectedDayIdx];
       if (!day) return;
       const nextDate = document.getElementById('photoTargetDate').value;

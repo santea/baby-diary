@@ -993,11 +993,12 @@ ${clarificationRule}
     systemInstruction: { parts: [{ text: systemPrompt }] },
     generationConfig: {
       temperature: 0.1,
+      maxOutputTokens: 4096,
       responseMimeType: 'application/json'
     }
   };
 
-  let response, code, rawBody, body;
+  let response, code, rawBody;
   for (let attempt = 0; attempt < 2; attempt++) {
     response = UrlFetchApp.fetch(url, {
       method: 'post',
@@ -1014,16 +1015,7 @@ ${clarificationRule}
     break;
   }
 
-  body = JSON.parse(rawBody);
-  if (code !== 200) {
-    throw new Error(body.error ? `${code} ${body.error.message}` : `HTTP ${code}`);
-  }
-  if (!body.candidates || !body.candidates[0] || !body.candidates[0].content) {
-    throw new Error('Gemini 응답에 candidates가 없습니다.');
-  }
-  let rawText = body.candidates[0].content.parts[0].text || '';
-  rawText = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
-  return JSON.parse(rawText);
+  return parseGeminiJsonResponse_(code, rawBody, 'Gemini 응답에 candidates가 없습니다.');
 }
 
 function fallbackKoreanParser_(text, recentLogs, summary, history, tone, allowClarification) {
@@ -1286,12 +1278,57 @@ function normalizePhotoTime_(raw) {
   return '';
 }
 
+function isValidIsoDate_(isoStr) {
+  const m = String(isoStr || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return false;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return false;
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  return dt.getUTCFullYear() === y && (dt.getUTCMonth() + 1) === mo && dt.getUTCDate() === d;
+}
+
+function ensureSheetCapacity_(sheet, neededLastRow) {
+  if (!sheet || typeof sheet.getMaxRows !== 'function' || typeof sheet.insertRowsAfter !== 'function') return;
+  const maxRows = sheet.getMaxRows();
+  if (neededLastRow > maxRows) {
+    sheet.insertRowsAfter(maxRows, neededLastRow - maxRows);
+  }
+}
+
+function parseGeminiJsonResponse_(code, rawBody, emptyMsg) {
+  let body;
+  try {
+    body = JSON.parse(String(rawBody || ''));
+  } catch (_) {
+    throw new Error(`Gemini API 응답 형식 오류 (HTTP ${code})`);
+  }
+  if (code !== 200) {
+    throw new Error(body.error ? `${code} ${body.error.message}` : `HTTP ${code}`);
+  }
+  const cand = body.candidates && body.candidates[0];
+  if (!cand || !cand.content || !Array.isArray(cand.content.parts) || !cand.content.parts.length) {
+    throw new Error(emptyMsg || 'Gemini 응답이 비어 있습니다.');
+  }
+  let rawText = String(cand.content.parts[0].text || '');
+  rawText = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+  try {
+    return JSON.parse(rawText);
+  } catch (_) {
+    if (cand.finishReason === 'MAX_TOKENS') {
+      throw new Error('인식할 기록이 너무 많아 응답이 중간에 잘렸습니다. 사진은 1~2일치만 보이게 찍어 다시 시도해 주세요.');
+    }
+    throw new Error('AI 응답 JSON 해석에 실패했습니다. 잠시 후 다시 시도해 주세요.');
+  }
+}
+
 function inferIsoDateFromText_(rawDate, rawLabel) {
   const today = nowDate_();
   const [curY, curM] = today.split('-').map(Number);
 
   const normFull = formatCellDate_(rawDate);
-  if (/^\d{4}-\d{2}-\d{2}$/.test(normFull)) {
+  if (isValidIsoDate_(normFull)) {
     const [, mm, dd] = normFull.split('-').map(Number);
     return {
       date: normFull,
@@ -1304,10 +1341,10 @@ function inferIsoDateFromText_(rawDate, rawLabel) {
   if (md) {
     const mm = Number(md[1]);
     const dd = Number(md[2]);
-    if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) {
-      let y = curY;
-      if (curM === 1 && mm === 12) y = curY - 1;
-      const iso = `${y}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+    let y = curY;
+    if (curM === 1 && mm === 12) y = curY - 1;
+    const iso = `${y}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+    if (isValidIsoDate_(iso)) {
       return {
         date: iso,
         label: `${mm}월 ${dd}일`
@@ -1330,10 +1367,10 @@ function normalizePhotoRecord_(rec) {
   const memo = String(rec.memo || '').trim();
   const time = normalizePhotoTime_(rec.time) || '00:00';
 
-  if (cat === '분유' || cat === '모유' || cat === '유축') {
+  if (cat === '분유' || cat === '모유' || cat === '유축' || cat === '모' || cat === '분' || cat === '유') {
     detail = detail || cat;
     cat = '수유';
-  } else if (cat === '소변' || cat === '대변' || cat === '혼합') {
+  } else if (cat === '소변' || cat === '대변' || cat === '혼합' || cat === '쉬' || cat === '응가' || cat === '똥') {
     detail = detail || cat;
     cat = '기저귀';
   } else if (cat === '낮잠' || cat === '밤잠' || cat === '통잠') {
@@ -1346,25 +1383,32 @@ function normalizePhotoRecord_(rec) {
   }
 
   if (cat === '수유') {
+    if (detail === '모') detail = '모유';
+    else if (detail === '분') detail = '분유';
+    else if (detail === '유') detail = '유축';
     if (!detail) detail = '분유';
+    if (val !== '' && val <= 0) val = '';
     if (val !== '' && !unit) unit = 'ml';
   } else if (cat === '기저귀') {
+    if (detail === '쉬') detail = '소변';
+    else if (detail === '응가' || detail === '똥') detail = '대변';
     if (!detail) detail = '소변';
-    if (val === '') val = 1;
+    if (val === '' || val <= 0) val = 1;
     if (!unit) unit = '회';
   } else if (cat === '목욕') {
     if (!detail) detail = '목욕';
-    if (val === '') val = 1;
+    if (val === '' || val <= 0) val = 1;
     if (!unit) unit = '회';
   } else if (cat === '체온') {
     if (!detail) detail = '체온측정';
+    if (val !== '' && val <= 0) val = '';
     if (!unit) unit = '℃';
   } else if (cat === '수면') {
     if (!detail) {
       const h = Number(time.split(':')[0]);
       detail = (h >= 19 || h < 7) ? '밤잠' : '낮잠';
     }
-    if (val === '') val = 60;
+    if (val === '' || val <= 0) val = 60;
     if (!unit) unit = '분';
   }
 
@@ -1551,11 +1595,12 @@ function callGeminiPhotoAnalyzer_(apiKey, config, base64Data, mimeType) {
     systemInstruction: { parts: [{ text: systemPrompt }] },
     generationConfig: {
       temperature: 0.1,
+      maxOutputTokens: 8192,
       responseMimeType: 'application/json'
     }
   };
 
-  let response, code, rawBody, body;
+  let response, code, rawBody;
   for (let attempt = 0; attempt < 2; attempt++) {
     response = UrlFetchApp.fetch(url, {
       method: 'post',
@@ -1572,22 +1617,13 @@ function callGeminiPhotoAnalyzer_(apiKey, config, base64Data, mimeType) {
     break;
   }
 
-  body = JSON.parse(rawBody);
-  if (code !== 200) {
-    throw new Error(body.error ? `${code} ${body.error.message}` : `HTTP ${code}`);
-  }
-  if (!body.candidates || !body.candidates[0] || !body.candidates[0].content) {
-    throw new Error('Gemini 사진 분석 응답이 비어 있습니다.');
-  }
-  let rawText = body.candidates[0].content.parts[0].text || '';
-  rawText = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
-  return JSON.parse(rawText);
+  return parseGeminiJsonResponse_(code, rawBody, 'Gemini 사진 분석 응답이 비어 있습니다.');
 }
 
 function importPhotoRecords(targetDate, records, source, tone) {
   const safeTone = normalizeTone_(tone);
   const dateStr = formatCellDate_(targetDate);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+  if (!isValidIsoDate_(dateStr)) {
     return { ok: false, reply: '입력할 날짜를 정확히 선택해 주세요 (YYYY-MM-DD).' };
   }
   if (!Array.isArray(records) || records.length === 0) {
@@ -1656,6 +1692,7 @@ function importPhotoRecords(targetDate, records, source, tone) {
     sheet.appendRow(logRows[0]);
   } else {
     const startRow = sheet.getLastRow() + 1;
+    ensureSheetCapacity_(sheet, startRow + logRows.length - 1);
     sheet.getRange(startRow, 1, logRows.length, 10).setValues(logRows);
   }
 
@@ -1664,6 +1701,7 @@ function importPhotoRecords(targetDate, records, source, tone) {
   } else if (medRows.length > 1) {
     const medSheet = getMedicalSheet_();
     const medStart = medSheet.getLastRow() + 1;
+    ensureSheetCapacity_(medSheet, medStart + medRows.length - 1);
     medSheet.getRange(medStart, 1, medRows.length, 9).setValues(medRows);
   }
 
